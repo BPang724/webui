@@ -183,7 +183,7 @@
 
           <div class="card-grid overview-stats">
             <article class="card stat-card">
-              <div class="stat-label">Workflow 模組</div>
+              <div class="stat-label">實驗模組</div>
               <div class="stat-value" id="overviewModuleCount">6</div>
               <div class="stat-footnote">目前流程中的分析階段</div>
             </article>
@@ -195,11 +195,11 @@
             </article>
 
             <article class="card stat-card">
-              <div class="stat-label">目前 Dataset</div>
+              <div class="stat-label">目前 Playlist</div>
               <div class="stat-value stat-value-text" id="overviewDatasetName">
                 尚未選取
               </div>
-              <div class="stat-footnote">請先建立並選擇 Dataset</div>
+              <div class="stat-footnote">請先建立並選擇 Playlist</div>
             </article>
           </div>
 
@@ -217,7 +217,7 @@
                 <thead>
                   <tr>
                     <th>實驗名稱</th>
-                    <th>Dataset</th>
+                    <th>Playlist</th>
                     <th>Precision</th>
                     <th>Recall</th>
                     <th>F1 Score</th>
@@ -248,7 +248,7 @@
 
               <button class="card quick-link-card" data-go-page="dataset">
                 <span class="quick-link-icon">▤</span>
-                <span class="quick-link-title">Dataset 標註</span>
+                <span class="quick-link-title">Playlist 標註</span>
                 <span class="quick-link-description">
                   選擇影片並記錄正確的投影片切換時間。
                 </span>
@@ -280,18 +280,18 @@
           <div class="toolbar-card card">
             <div class="toolbar-fields">
               <div class="form-field toolbar-field">
-                <label for="workflowName">Workflow 名稱</label>
+                <label for="workflowName">實驗名稱</label>
                 <input
                   class="input"
                   id="workflowName"
-                  placeholder="輸入 Workflow 名稱"
+                  placeholder="輸入實驗名稱"
                 >
               </div>
 
               <div class="form-field toolbar-field">
-                <label for="datasetSelect">測試 Dataset</label>
+                <label for="datasetSelect">測試 Playlist</label>
                 <select class="select" id="datasetSelect" disabled>
-                  <option value="">Dataset API 暫停中</option>
+                  <option value="">Playlist API 暫停中</option>
                 </select>
               </div>
 
@@ -488,7 +488,7 @@
               <div>
                 <h3 class="section-title">最近的實驗結果</h3>
                 <p class="section-subtitle">
-                  以相同 Dataset 比較不同 Workflow 版本。
+                  以相同 Playlist 比較不同實驗版本。
                 </p>
               </div>
               <button class="btn" data-go-page="compare">前往實驗比較</button>
@@ -499,7 +499,7 @@
                 <thead>
                   <tr>
                     <th>實驗名稱</th>
-                    <th>Dataset</th>
+                    <th>Playlist</th>
                     <th>Precision</th>
                     <th>Recall</th>
                     <th>F1 Score</th>
@@ -516,41 +516,41 @@
         <section class="page-view hidden" id="page-dataset" data-experiment-page>
           <div class="page-intro">
             <div>
-              <p class="eyebrow">DATASET & GROUND TRUTH</p>
-              <h2 class="section-title large-title">Dataset 標註</h2>
+              <p class="eyebrow">PLAYLIST & GROUND TRUTH</p>
+              <h2 class="section-title large-title">Playlist 標註</h2>
               <p class="page-description">
-                頁面介面保留；Dataset、影片與 Ground Truth 操作暫停，等待新 API。
+                頁面介面保留；Playlist、影片與 Ground Truth 操作暫停，等待新 API。
               </p>
             </div>
           </div>
 
           <section class="card" role="status">
-            <h3 class="section-title">Dataset 功能暫停中</h3>
+            <h3 class="section-title">Playlist 功能暫停中</h3>
             <p class="section-subtitle">
-              頁面會保留；Dataset、影片與 Ground Truth 操作暫時停用，等待新 API。
+              頁面會保留；Playlist、影片與 Ground Truth 操作暫時停用，等待新 API。
             </p>
           </section>
 
           <section class="card dataset-create-panel">
             <div>
-              <h3 class="section-title">Dataset 管理</h3>
-              <p class="section-subtitle">Dataset 管理 API 暫停中，相關操作目前停用。</p>
+              <h3 class="section-title">Playlist 管理</h3>
+              <p class="section-subtitle">Playlist 管理 API 暫停中，相關操作目前停用。</p>
             </div>
             <div class="dataset-create-actions">
               <button class="btn btn-primary" id="createDatasetButton" type="button" disabled>
-                ＋ 新增 Dataset
+                ＋ 新增 Playlist
               </button>
               <button class="btn btn-danger" id="deleteDatasetButton" type="button" disabled>
-                刪除 Dataset
+                刪除 Playlist
               </button>
             </div>
           </section>
 
           <div class="card dataset-toolbar">
             <div class="form-field">
-              <label for="annotationDatasetSelect">播放清單 / Dataset</label>
+              <label for="annotationDatasetSelect">Playlist</label>
               <select class="select" id="annotationDatasetSelect" disabled>
-                <option value="">Dataset API 暫停中</option>
+                <option value="">Playlist API 暫停中</option>
               </select>
             </div>
 
@@ -576,13 +576,13 @@
             </div>
             <div class="video-selector-controls">
               <select class="select" id="videoList" aria-label="選取影片" disabled>
-                <option value="">Dataset API 暫停中</option>
+                <option value="">Playlist API 暫停中</option>
               </select>
               <button
                 class="btn btn-small btn-danger video-remove-button"
                 id="removeVideoButton"
                 type="button"
-                aria-label="從目前 Dataset 刪除所選影片"
+                aria-label="從目前 Playlist 刪除所選影片"
                 hidden
               >刪除影片</button>
             </div>
@@ -596,7 +596,7 @@
                   尚未選取影片
                 </h3>
                 <p class="section-subtitle" id="selectedVideoMeta">
-                  Dataset API 暫停中，標註功能暫不可用。
+                  Playlist API 暫停中，標註功能暫不可用。
                 </p>
               </div>
               <span class="badge badge-warning" id="annotationStatus">
@@ -646,16 +646,16 @@
               <p class="eyebrow">EXPERIMENT EVALUATION</p>
               <h2 class="section-title large-title">實驗比較</h2>
               <p class="page-description">
-                以相同的 Dataset 比較不同參數組合，觀察 Precision、Recall、F1 與執行時間的差異。
+                以相同的 Playlist 比較不同參數組合，觀察 Precision、Recall、F1 與執行時間的差異。
               </p>
             </div>
           </div>
 
           <div class="card compare-toolbar">
             <div class="form-field">
-              <label for="compareDatasetSelect">比較 Dataset</label>
+              <label for="compareDatasetSelect">比較 Playlist</label>
               <select class="select" id="compareDatasetSelect" disabled>
-                <option value="all">Dataset API 暫停中</option>
+                <option value="all">Playlist API 暫停中</option>
               </select>
             </div>
 
@@ -703,7 +703,7 @@
                   <tr>
                     <th>比較</th>
                     <th>實驗名稱</th>
-                    <th>Dataset</th>
+                    <th>Playlist</th>
                     <th>Precision</th>
                     <th>Recall</th>
                     <th>F1 Score</th>
@@ -750,7 +750,7 @@
                 <tr>
                   <th>執行時間</th>
                   <th>實驗名稱</th>
-                  <th>Dataset</th>
+                  <th>Playlist</th>
                   <th>版本</th>
                   <th>耗時</th>
                   <th>狀態</th>
@@ -789,10 +789,10 @@
 
   <dialog class="dataset-dialog" id="createDatasetDialog">
     <form method="dialog" class="dataset-dialog-content" id="createDatasetForm">
-      <h3 class="section-title">新增 Dataset</h3>
-      <p class="section-subtitle">請輸入新的 Dataset 名稱（最多 60 個字元）。</p>
+      <h3 class="section-title">新增 Playlist</h3>
+      <p class="section-subtitle">請輸入新的 Playlist 名稱（最多 60 個字元）。</p>
       <div class="form-field">
-        <label for="newDatasetName">Dataset 名稱</label>
+        <label for="newDatasetName">Playlist 名稱</label>
         <input
           class="input"
           id="newDatasetName"
@@ -807,7 +807,7 @@
       <div class="dataset-dialog-actions">
         <button class="btn" id="cancelCreateDatasetButton" type="button">取消</button>
         <button class="btn btn-primary" id="confirmCreateDatasetButton" type="button" disabled>
-          建立 Dataset
+          建立 Playlist
         </button>
       </div>
     </form>
@@ -815,12 +815,12 @@
 
   <dialog class="dataset-dialog" id="deleteDatasetDialog">
     <form method="dialog" class="dataset-dialog-content">
-      <h3 class="section-title">刪除 Dataset</h3>
+      <h3 class="section-title">刪除 Playlist</h3>
       <p class="section-subtitle">
-        選擇要刪除的 Dataset。只會移除 Dataset 及其影片關聯，不會刪除共用影片或 Ground Truth。
+        選擇要刪除的 Playlist。只會移除 Playlist 及其影片關聯，不會刪除共用影片或 Ground Truth。
       </p>
       <div class="form-field">
-        <label for="deleteDatasetSelect">Dataset</label>
+        <label for="deleteDatasetSelect">Playlist</label>
         <select class="select" id="deleteDatasetSelect" required disabled></select>
       </div>
       <div class="dataset-dialog-actions">

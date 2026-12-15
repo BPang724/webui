@@ -14,7 +14,7 @@ const moduleDefinitions = {
         type: "select",
         value: "dataset",
         options: [
-          { value: "dataset", label: "從 Dataset 讀取" },
+          { value: "dataset", label: "從 Playlist 讀取" },
           { value: "folder", label: "從資料夾讀取" },
           { value: "manifest", label: "從清單檔讀取" }
         ],
@@ -501,11 +501,11 @@ function resetWorkflow() {
   renderWorkflowExperiments();
   updateOverviewDataset();
 
-  showToast("Workflow 已還原為預設設定。");
+  showToast("實驗設定已還原為預設值。");
 }
 
 $("#resetPageButton").addEventListener("click", () => {
-  if (!confirm("確定要還原 Workflow 與模組參數嗎？")) return;
+  if (!confirm("確定要還原實驗設定與模組參數嗎？")) return;
   resetWorkflow();
 });
 

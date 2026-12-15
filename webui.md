@@ -3344,9 +3344,523 @@ b.school.example
 ---
 
 # W11 — 專案整合與重構 {#Integration}
-API限流、API Key/Secrets、功能完整度達80%以上
+>本週目標：**把期末專案整理到可 Demo、可維護、基本安全。**  
+>不再大量新增功能，先完成核心流程。
+
+## 1. 本週優先順序
+
+```text
+核心功能 ≥ 80%
+↓
+Frontend / API / DB 串接正常
+↓
+錯誤處理
+↓
+Secrets 安全
+↓
+Rate Limiting
+↓
+小型重構
+↓
+可 Demo
+```
+
+>原則：先完成，再改善。
+
+## 2. 功能完整度 ≥ 80%
+
+先分類功能：
+- Must Have → 一定要完成
+- Should Have → 有時間再補
+- Nice to Have → 期末後再做
+
+>AI Prompt：這是我的期末專案功能列表。請分類成：1. Must Have 2. Should Have 3. Nice to Have
+
+目前接近期末，請以「能完整 Demo」為優先，不要建議大型新功能。
+
+## 3. 專案整合
+
+確認主要流程：
+
+```text
+User Event
+↓
+JavaScript Function
+↓
+fetch()
+↓
+API
+↓
+Database / External API
+↓
+JSON
+↓
+DOM
+↓
+UI
+```
+
+至少確認：
+[ ] Public Access正常：可假設帳號demo 80%功能 (你的AI人設)
+[ ] 新增正常
+[ ] 查詢正常
+[ ] 修改正常
+[ ] 刪除正常
+[ ] Login / Permission 正常
+[ ] 錯誤時有提示
+
+## 4. API Key / Secrets
+
+不要直接寫在程式：
+```text
+API Key
+Client Secret
+JWT Secret
+DB Password
+Private Key
+```
+
+錯誤：
+
+```python
+JWT_SECRET = "my-secret"
+```
+
+建議使用：
+
+```text
+.env
+```
+
+例如：
+
+```env
+JWT_SECRET=xxxx
+DATABASE_PASSWORD=xxxx
+API_KEY=xxxx
+```
+
+程式：
+
+```python
+import os
+
+jwt_secret = os.getenv("JWT_SECRET")
+```
+
+`.gitignore`：
+
+```gitignore
+.env
+```
+
+可以提供：
+
+```text
+.env.example
+```
+
+但不要放真正的 Secret。
+
+## 5. Frontend 不要藏 Secret
+
+Browser 中的：
+
+```text
+HTML
+CSS
+JavaScript
+```
+
+使用者都可以看到。
+
+所以：
+
+```text
+Client Secret
+Private API Key
+DB Password
+Service Account Private Key
+```
+
+不能放 Frontend。
+
+需要 Secret 時：
+
+```text
+Frontend
+↓
+Backend
+↓
+External API
+```
+
+## 6. 重構：只做小型修改
+
+不要現在重寫整個專案。只處理：
+
+```text
+重複 code
+過長 function
+命名不清楚
+明顯可以共用的 function
+```
+
+例如：
+
+```text
+validateInput()
+sendRequest()
+renderResult()
+handleError()
+```
+
+>AI Prompt：請 review 這支程式。不要重寫整份專案。只找：1. 重複 code 2. 過長 function 3. 命名不清楚 4. 可抽成共用 function 的地方
+
+請提出最小修改，不要改變現有功能。
+
+## 7. 最低錯誤處理
+
+Frontend：
+
+```js
+try {
+  // request
+} catch (error) {
+  console.error(error);
+  message.textContent = "操作失敗，請稍後再試";
+}
+```
+
+常見 HTTP status：
+
+```text
+400 Bad Request
+401 Unauthorized
+403 Forbidden
+404 Not Found
+429 Too Many Requests
+500 Internal Server Error
+```
+
+至少做到：
+
+```text
+成功有結果
+失敗有提示
+Console 有紀錄
+```
+
+## 8. AI 修改後要能回答
+
+1. 改了哪個檔案？
+2. 改了哪個 function？
+3. 有沒有改 API interface？
+4. 有沒有新增 dependency？
+5. Secret 放在哪？
+6. 是否影響原本功能？
+
+
+>如果答不出來：不要直接接受 AI 修改。
+
+## 9. 本週最小 Checklist
+
+[ ] 核心功能 ≥ 80%
+[ ] 主要 User Flow 可完整操作
+[ ] Frontend → API → DB 正常
+[ ] API error handling 完成
+[ ] .env 不在 GitHub
+[ ] 有 .env.example
+[ ] 沒有明顯重複或超長 function
+[ ] Console 沒有重大 error
+[ ] 專案可以完整 Demo
+
+
+>結論：接近期末時，AI Coding 的重點不是繼續叫 AI 加功能，而是讓 AI 協助你把現有專案「完成、整理、安全化、準備 Demo」。
 
 ---
 
 # W12 — 部署前資安檢查清單 {#Deployment}
-HTTPS、環境變數、CORS、可公開存取的部署連結
+>本週目標：在期末部署前，完成最基本的 Web Security Check，確保網站可以公開展示，又不會把明顯的資安問題一起部署出去。
+
+## 1. 本週檢查重點
+
+```text
+HTTPS
+↓
+Environment Variables
+↓
+CORS
+↓
+Public Deployment
+↓
+Final Security Check
+```
+
+>原則：能公開存取，不代表適合直接公開。
+
+## 2. HTTPS
+```text
+Internet
+  ↓
+HTTPS
+  ↓
+Reverse Proxy
+(Nginx / IIS / Apache)
+  ↓
+HTTP
+  ↓
+Backend
+(FastAPI / Node.js)
+```
+
+- 正式對外提供服務的網站應使用：`https://`
+- 若應用程式只在受控內網中提供服務，並由 Reverse Proxy 負責 TLS termination，Reverse Proxy 到 Backend 之間可使用：`http://`
+
+HTTPS可以保護：Browser ↔ Server之間傳輸的資料，避免內容被直接竊聽或竄改。
+>當然在校內網路還是不安全
+
+### 檢查
+
+[ ] 對外公開存取的網站使用 HTTPS
+[ ] 對外公開的 API 使用 HTTPS
+[ ] 沒有 HTTPS → HTTP 的 Mixed Content
+[ ] 若使用 Reverse Proxy，由 Reverse Proxy 負責 TLS termination
+[ ] Reverse Proxy → Backend 若使用 HTTP，僅限 localhost、同主機或可信任內網
+[ ] Backend 不直接暴露到 Internet
+[ ] 防火牆只開放必要的對外 Port，例如 80 / 443
+[ ] 若 Reverse Proxy 與 Backend 跨不可信任網路，內部連線也應使用 TLS / HTTPS
+[ ] 避免Mixed Content。例如：HTTPS 網頁 呼叫 → HTTP API，Browser可能直接阻擋。
+
+## 3. Environment Variables
+
+不要把Secret直接寫在程式碼。例如：
+
+```text
+API Key
+Client Secret
+JWT Secret
+Database Password
+Private Key
+```
+
+錯誤：
+
+```python
+JWT_SECRET = "my-secret"
+```
+
+建議：
+
+```env
+JWT_SECRET=xxxx
+DATABASE_PASSWORD=xxxx
+API_KEY=xxxx
+```
+
+並加入：
+
+```gitignore
+.env
+```
+
+### 部署時注意
+
+正式部署平台通常會提供：
+
+```text
+Environment Variables
+Secrets
+Configuration
+```
+
+請把真正的Secret設定在部署平台，而不是push到GitHub。
+
+## 4. Frontend 不應包含 Secret
+
+以下內容如果出現在：
+
+```text
+HTML
+CSS
+JavaScript
+```
+
+使用者通常都可以看到。因此不要放：
+
+```text
+Client Secret
+Private API Key
+DB Password
+Service Account Private Key
+```
+
+## 5. CORS
+
+部署後Frontend與Backend可能變成：
+
+```text
+Frontend: https://my-app.example
+
+Backend: https://api.example
+```
+
+如果Origin不同，就需要確認CORS設定。不要直接設定：
+
+```http
+Access-Control-Allow-Origin: *
+```
+
+尤其是有：
+
+```text
+Cookie
+Authentication
+Private API
+```
+
+建議只允許實際Frontend：
+
+```text
+https://my-app.example
+```
+
+### 檢查
+
+[ ] Production Origin 已加入允許清單
+[ ] localhost只保留給開發環境
+[ ] 沒有不必要的 *
+[ ] Credential設定正確
+
+## 6. Public Deployment
+
+部署完成後，網站會變成：任何知道URL的人 → 都可能存取
+
+因此公開前要確認：
+[ ] 沒有測試帳號密碼
+[ ] 沒有真實個資
+[ ] 沒有Debug資料
+[ ] 沒有Secret
+[ ] 沒有管理員測試功能
+[ ] API有Authentication / Authorization
+
+## 7. 不要只保護Frontend
+
+錯誤想法：按鈕隱藏了 → 使用者不能操作
+
+實際上使用者仍可能直接呼叫：POST /api/admin/delete
+
+所以真正權限檢查要放在：Backend API
+
+必須確認：Authentication + Authorization
+
+## 8. Deployment後用DevTools檢查
+
+### Console
+
+[ ] 沒有重大error
+[ ] 沒有token / password被console.log
+[ ] 沒有Mixed Content
+
+### Network
+
+[ ] API使用HTTPS
+[ ] Request URL正確
+[ ] Status Code正確
+[ ] CORS正常
+[ ] 沒有不必要的敏感資料
+
+### Application
+
+[ ] Cookie設定合理
+[ ] LocalStorage沒有Secret
+[ ] SessionStorage沒有不必要敏感資料
+
+## 9. GitHub最後檢查
+
+確認Repository沒有：
+
+```text
+.env
+password
+API secret
+private key
+database dump
+production token
+```
+
+可以執行：
+
+```bash
+git status
+```
+
+並再次檢查：
+
+```text
+.gitignore
+```
+
+>注意：把 `.env` 加入 `.gitignore`，不能自動刪除以前已經commit過的Secret。
+
+如果Secret曾經push過：
+
+```text
+應視為已外洩
+→ Rotate / Revoke
+→ 產生新的Secret
+```
+
+## 10. AI Coding Prompt：部署前Security Review
+
+```text
+我要準備公開部署這個Web專案。
+
+請不要增加新功能。
+
+請只檢查：
+
+1. HTTPS
+2. Environment Variables / Secrets
+3. CORS
+4. Authentication / Authorization
+5. Frontend是否暴露敏感資料
+6. Console / Debug資訊
+7. Public deployment風險
+
+請依：
+Critical
+Important
+Optional
+
+分類問題。
+
+優先提出最小修改方式。
+```
+
+## 11. 最小部署前Checklist
+
+[ ] Frontend使用HTTPS
+[ ] API使用HTTPS
+[ ] 沒有Mixed Content
+
+[ ] Secret使用Environment Variables
+[ ] .env沒有push到GitHub
+[ ] Frontend沒有Private Secret
+
+[ ] Production CORS設定正確
+[ ] 沒有不必要的 *
+
+[ ] API有Authentication
+[ ] 敏感操作有Authorization
+
+[ ] 沒有公開測試帳號密碼
+[ ] 沒有真實個資
+[ ] 沒有Debug資訊
+
+[ ] Console沒有重大Error
+[ ] Network Request正常
+
+[ ] 公開URL可以正常操作
+
+>結論：部署不是「把網站放上網」就完成，而是確認網站公開之後，HTTPS、Secrets、CORS與權限控制仍然安全。

@@ -52,13 +52,13 @@ function renderWorkflowExperiments() {
 
 $("#datasetSelect").addEventListener("change", updateOverviewDataset);
 
-/* ---------- 儲存 Workflow ---------- */
+/* ---------- 儲存實驗設定 ---------- */
 
 $("#saveWorkflowButton").addEventListener("click", () => {
   const name = $("#workflowName").value.trim();
 
   if (!name) {
-    showToast("請先輸入 Workflow 名稱。");
+    showToast("請先輸入實驗名稱。");
     $("#workflowName").focus();
     return;
   }
@@ -74,7 +74,7 @@ $("#runExperimentButton").addEventListener("click", () => {
   const dataset = $("#datasetSelect").value;
 
   if (!name) {
-    showToast("請先輸入 Workflow 名稱。");
+    showToast("請先輸入實驗名稱。");
     $("#workflowName").focus();
     return;
   }
@@ -86,7 +86,7 @@ $("#runExperimentButton").addEventListener("click", () => {
   }
 
   if (!dataset) {
-    showToast("請先建立並選擇 Dataset。");
+    showToast("請先建立並選擇 Playlist。");
     $("#datasetSelect").focus();
     return;
   }
@@ -96,7 +96,7 @@ $("#runExperimentButton").addEventListener("click", () => {
   );
 
   if (enabledModules.length === 0) {
-    showToast("至少需要啟用一個 Workflow 模組。");
+    showToast("至少需要啟用一個實驗模組。");
     return;
   }
 

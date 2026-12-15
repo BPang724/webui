@@ -38,7 +38,7 @@ function disableDatasetApiControls() {
 }
 
 function showDatasetApiDisabledMessage() {
-  showToast("Dataset、影片與時間標註功能暫停中。");
+  showToast("Playlist、影片與時間標註功能暫停中。");
 }
 
 disableDatasetApiControls();
@@ -203,7 +203,7 @@ function renderVideoList() {
         ${escapeHTML(video.title)} · ${escapeHTML(video.duration)} · ${video.timestamps.length} 個時間點
       </option>
     `).join("")
-    : `<option value="">Dataset API 暫停中</option>`;
+    : `<option value="">Playlist API 暫停中</option>`;
   videoSelect.value = selectedVideoId === null ? "" : String(selectedVideoId);
   removeVideoButton.hidden = !selectedVideoId;
 }
@@ -222,15 +222,15 @@ function renderSelectedVideo() {
     const hasDataset = Boolean($("#annotationDatasetSelect").value);
     $("#selectedVideoTitle").textContent = "尚未選取影片";
     $("#selectedVideoMeta").textContent = hasDataset
-      ? "Dataset API 暫停中，無法載入影片。"
-      : "Dataset API 暫停中，相關功能暫不可用。";
+      ? "Playlist API 暫停中，無法載入影片。"
+      : "Playlist API 暫停中，相關功能暫不可用。";
     $("#annotationStatus").textContent = "功能暫停";
     $("#annotationStatus").className = "badge badge-warning";
     preview.className = "video-preview";
     preview.innerHTML = `
       <div class="preview-icon">▶</div>
-      <h4>Dataset API 暫停中</h4>
-      <p>頁面保留，但 Dataset、影片與 Ground Truth 操作目前停用。</p>
+      <h4>Playlist API 暫停中</h4>
+      <p>頁面保留，但 Playlist、影片與 Ground Truth 操作目前停用。</p>
     `;
     $("#timestampList").innerHTML =
       `<div class="timestamp-empty">時間標註功能暫停中。</div>`;
@@ -466,11 +466,11 @@ function renderDatasetOptions(selectedDataset) {
   const currentCompareDataset = $("#compareDatasetSelect").value || "all";
 
   $("#datasetSelect").innerHTML = datasetOptions ||
-    `<option value="">Dataset API 暫停中</option>`;
+    `<option value="">Playlist API 暫停中</option>`;
   $("#annotationDatasetSelect").innerHTML = datasetOptions ||
-    `<option value="">Dataset API 暫停中</option>`;
+    `<option value="">Playlist API 暫停中</option>`;
   $("#compareDatasetSelect").innerHTML = `
-    <option value="all">Dataset API 暫停中</option>
+    <option value="all">Playlist API 暫停中</option>
     ${datasetOptions}
   `;
 

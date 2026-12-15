@@ -32,7 +32,7 @@ if (sidebarToggle) {
 const pageNames = {
   overview: "實驗總覽",
   workflow: "實驗編輯",
-  dataset: "Dataset 標註",
+  dataset: "Playlist 標註",
   compare: "實驗比較",
   history: "執行紀錄",
   video: "影片觀看"
@@ -96,8 +96,8 @@ function showPage(pageName) {
 
   if (["overview", "workflow", "dataset", "compare"].includes(pageName)) {
     loadDatasetsForPage().catch((error) => {
-      console.error("初始化 Dataset 頁面失敗", error);
-      showToast("無法顯示 Dataset 頁面，請重新整理。");
+      console.error("初始化 Playlist 頁面失敗", error);
+      showToast("無法顯示 Playlist 頁面，請重新整理。");
     });
   }
 
