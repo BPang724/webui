@@ -59,7 +59,7 @@ async function initializeAuthUI() {
     $$("[data-experiment-access]").forEach((element) => {
       element.classList.toggle("hidden", !canAccessExperiments);
     });
-    if (canAccessExperiments) {
+    if (await initializeDirectoryNavigation()) {
       navigateToPage("video");
     }
   } catch (error) {

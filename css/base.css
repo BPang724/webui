@@ -119,6 +119,20 @@ body.sidebar-collapsed .main {
   overflow: hidden;
 }
 
+.sidebar-home {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar-home:hover {
+  background: #202c47;
+}
+
 .brand-logo {
   flex: 0 0 46px;
   width: 46px;

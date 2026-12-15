@@ -7,9 +7,6 @@ const datasetRecords = new Map();
 
 let selectedVideoId = null;
 let annotationDirty = false;
-let datasetLoadVersion = 0;
-let datasetVideosLoadVersion = 0;
-let addingVideo = false;
 let datasetListLoaded = false;
 let datasetListPromise = null;
 let youtubeApiPromise = null;
@@ -18,74 +15,39 @@ let youtubePlayerVideoId = null;
 let youtubePlayerReady = false;
 let youtubePlayerGeneration = 0;
 let renderedPreviewVideoId = null;
-const persistedTimestamps = new Map();
-const timestampSavesInProgress = new Set();
 
-function datasetApiUrl(path) {
-  return new URL(`api/${path}`, window.location.href);
-}
-
-async function datasetApiRequest(path, options = {}) {
-  const response = await fetch(datasetApiUrl(path), {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...options
+function disableDatasetApiControls() {
+  [
+    "#createDatasetButton",
+    "#deleteDatasetButton",
+    "#datasetSelect",
+    "#annotationDatasetSelect",
+    "#compareDatasetSelect",
+    "#newDatasetName",
+    "#confirmCreateDatasetButton",
+    "#deleteDatasetSelect",
+    "#confirmDeleteDatasetButton",
+    "#newVideoUrl",
+    "#addVideoButton",
+    "#videoList",
+    "#removeVideoButton",
+    "#recordTimestampButton"
+  ].forEach((selector) => {
+    $(selector).disabled = true;
   });
-
-  if (!response.ok) {
-    let message = `API 請求失敗（HTTP ${response.status}）。`;
-    try {
-      const body = await response.json();
-      if (typeof body.detail === "string") {
-        message = body.detail;
-      } else if (Array.isArray(body.detail)) {
-        message = body.detail.map((item) => item.msg).join("、");
-      }
-    } catch (error) {
-      console.error("無法讀取 API 錯誤回應", error);
-    }
-    throw new Error(message);
-  }
-
-  if (response.status === 204) return null;
-  return response.json();
 }
 
-function formatSeconds(value) {
-  const hours = Math.floor(value / 3600);
-  const minutes = Math.floor((value % 3600) / 60);
-  const seconds = value % 60;
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+function showDatasetApiDisabledMessage() {
+  showToast("Dataset、影片與時間標註功能暫停中。");
 }
 
-function videoFromApi(video) {
-  const result = {
-    id: video.id,
-    title: video.title || `YouTube 影片 ${video.youtube_id}`,
-    youtubeId: video.youtube_id,
-    url: video.url,
-    duration: Number.isInteger(video.duration_seconds)
-      ? formatSeconds(video.duration_seconds)
-      : "未知",
-    durationSeconds: video.duration_seconds,
-    timestamps: video.ground_truth_timestamps.map(formatSeconds)
-  };
-  persistedTimestamps.set(result.id, [...result.timestamps]);
-  return result;
-}
+disableDatasetApiControls();
 
 async function loadDatasetList() {
-  const requestVersion = ++datasetLoadVersion;
-  const datasets = await datasetApiRequest("datasets");
-  if (requestVersion !== datasetLoadVersion) return;
-
-  datasetVideosLoadVersion += 1;
   for (const name of Object.keys(videoData)) delete videoData[name];
   datasetRecords.clear();
-  datasets.forEach((dataset) => {
-    datasetRecords.set(dataset.name, dataset);
-    videoData[dataset.name] = [];
-  });
+  selectedVideoId = null;
+  annotationDirty = false;
 
   renderDatasetOptions();
   renderVideoList();
@@ -104,38 +66,8 @@ async function ensureDatasetListLoaded() {
   await datasetListPromise;
 }
 
-async function loadDatasetsForPage(pageName) {
+async function loadDatasetsForPage() {
   await ensureDatasetListLoaded();
-  if (pageName !== "dataset") return;
-
-  const dataset = datasetRecords.get($("#annotationDatasetSelect").value);
-  if (dataset) {
-    await loadDatasetVideos(dataset);
-  }
-}
-
-async function loadDatasetVideos(dataset) {
-  const requestVersion = ++datasetVideosLoadVersion;
-  const response = await datasetApiRequest(`datasets/${dataset.id}`);
-  if (
-    requestVersion !== datasetVideosLoadVersion ||
-    $("#annotationDatasetSelect").value !== dataset.name
-  ) {
-    return;
-  }
-
-  videoData[dataset.name] = response.videos.map(videoFromApi);
-  if (!getCurrentVideoList().some((video) => video.id === selectedVideoId)) {
-    selectedVideoId = getCurrentVideoList()[0]?.id || null;
-  }
-  annotationDirty = false;
-  renderVideoList();
-  renderSelectedVideo();
-}
-
-function handleDatasetApiError(action, error) {
-  console.error(action, error);
-  showToast(error instanceof Error ? error.message : "操作失敗，請稍後再試。");
 }
 
 function getCurrentVideoList() {
@@ -154,83 +86,18 @@ function markAnnotationDirty() {
   $("#annotationStatus").className = "badge badge-warning";
 }
 
-function renderAnnotationStatus(video) {
-  const isSaving = timestampSavesInProgress.has(video.id);
-  $("#annotationStatus").textContent = isSaving
-    ? "儲存中..."
-    : annotationDirty
-      ? "尚未儲存"
-      : "已儲存";
-  $("#annotationStatus").className = isSaving || annotationDirty
+function renderAnnotationStatus() {
+  $("#annotationStatus").textContent = annotationDirty
+    ? "尚未儲存"
+    : "已儲存";
+  $("#annotationStatus").className = annotationDirty
     ? "badge badge-warning"
     : "badge badge-success";
 }
 
-function restorePersistedTimestamps(video) {
-  video.timestamps = [...(persistedTimestamps.get(video.id) || [])];
-  if (selectedVideoId === video.id) {
-    annotationDirty = false;
-    renderSelectedVideo();
-  }
-  renderVideoList();
-}
-
-async function saveVideoTimestamps(video, timestamps) {
-  if (timestampSavesInProgress.has(video.id)) return false;
-  if (timestamps.some((timestamp) => !Number.isInteger(timestamp) || timestamp < 0)) {
-    showToast("時間點格式錯誤，無法儲存。");
-    restorePersistedTimestamps(video);
-    return false;
-  }
-  if (new Set(timestamps).size !== timestamps.length) {
-    showToast("同一支影片不能有重複的切換時間點。");
-    restorePersistedTimestamps(video);
-    return false;
-  }
-  if (timestamps.some((timestamp) => timestamp > 2_147_483_647)) {
-    showToast("時間點超出可儲存範圍。");
-    restorePersistedTimestamps(video);
-    return false;
-  }
-
-  timestampSavesInProgress.add(video.id);
-  if (selectedVideoId === video.id) {
-    renderAnnotationStatus(video);
-    $("#recordTimestampButton").disabled = true;
-    $$(".timestamp-part").forEach((input) => { input.disabled = true; });
-    $$(".remove-timestamp").forEach((button) => { button.disabled = true; });
-  }
-
-  try {
-    const result = await datasetApiRequest(
-      `videos/${video.id}/timestamps`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ timestamps })
-      }
-    );
-    video.timestamps = result.timestamps.map(formatSeconds);
-    persistedTimestamps.set(video.id, [...video.timestamps]);
-    if (selectedVideoId === video.id) {
-      annotationDirty = false;
-      renderSelectedVideo();
-      showToast("Ground Truth 已自動儲存。");
-    }
-    renderVideoList();
-    return true;
-  } catch (error) {
-    restorePersistedTimestamps(video);
-    handleDatasetApiError("儲存 Ground Truth 失敗", error);
-    return false;
-  } finally {
-    timestampSavesInProgress.delete(video.id);
-    if (selectedVideoId === video.id) {
-      renderAnnotationStatus(video);
-      $("#recordTimestampButton").disabled = !youtubePlayerReady ||
-        youtubePlayerVideoId !== video.id;
-    }
-  }
+async function saveVideoTimestamps() {
+  showDatasetApiDisabledMessage();
+  return false;
 }
 
 function loadYouTubeIframeApi() {
@@ -336,48 +203,13 @@ function renderVideoList() {
         ${escapeHTML(video.title)} · ${escapeHTML(video.duration)} · ${video.timestamps.length} 個時間點
       </option>
     `).join("")
-    : `<option value="">目前沒有影片，請先新增影片</option>`;
+    : `<option value="">Dataset API 暫停中</option>`;
   videoSelect.value = selectedVideoId === null ? "" : String(selectedVideoId);
   removeVideoButton.hidden = !selectedVideoId;
 }
 
-async function removeSelectedVideo() {
-  const videos = getCurrentVideoList();
-  const videoId = Number($("#videoList").value);
-  const video = videos.find((item) => item.id === videoId);
-  const datasetName = $("#annotationDatasetSelect").value;
-  const dataset = datasetRecords.get(datasetName);
-  if (!video || !dataset) return;
-
-  const unsavedWarning = annotationDirty
-    ? "目前尚未儲存的時間點修改也會一起丟失。"
-    : "";
-  if (!window.confirm(
-    `確定要從「${datasetName}」移除「${video.title}」嗎？${unsavedWarning}`
-  )) {
-    return;
-  }
-
-  const button = $("#removeVideoButton");
-  button.disabled = true;
-  try {
-    await datasetApiRequest(
-      `datasets/${dataset.id}/videos/${video.id}`,
-      { method: "DELETE" }
-    );
-    const index = videos.findIndex((item) => item.id === video.id);
-    if (index >= 0) videos.splice(index, 1);
-    selectedVideoId = videos[0]?.id || null;
-    annotationDirty = false;
-    renderVideoList();
-    renderSelectedVideo();
-    renderComparison();
-    showToast("已從目前 Dataset 移除影片；影片標註仍保留。");
-  } catch (error) {
-    handleDatasetApiError("移除影片失敗", error);
-  } finally {
-    button.disabled = false;
-  }
+function removeSelectedVideo() {
+  showDatasetApiDisabledMessage();
 }
 
 function renderSelectedVideo() {
@@ -390,20 +222,18 @@ function renderSelectedVideo() {
     const hasDataset = Boolean($("#annotationDatasetSelect").value);
     $("#selectedVideoTitle").textContent = "尚未選取影片";
     $("#selectedVideoMeta").textContent = hasDataset
-      ? "請在此 Dataset 新增 YouTube 影片。"
-      : "請先建立並選擇 Dataset。";
-    $("#annotationStatus").textContent = "尚未儲存";
+      ? "Dataset API 暫停中，無法載入影片。"
+      : "Dataset API 暫停中，相關功能暫不可用。";
+    $("#annotationStatus").textContent = "功能暫停";
     $("#annotationStatus").className = "badge badge-warning";
     preview.className = "video-preview";
     preview.innerHTML = `
       <div class="preview-icon">▶</div>
-      <h4>${hasDataset ? "尚未新增影片" : "尚未選擇 Dataset"}</h4>
-      <p>${hasDataset
-        ? "請在上方貼上 YouTube 影片網址並新增至目前 Dataset。"
-        : "請先建立 Dataset，再選擇清單並新增 YouTube 影片。"}
-      </p>
+      <h4>Dataset API 暫停中</h4>
+      <p>頁面保留，但 Dataset、影片與 Ground Truth 操作目前停用。</p>
     `;
-    $("#timestampList").innerHTML = "";
+    $("#timestampList").innerHTML =
+      `<div class="timestamp-empty">時間標註功能暫停中。</div>`;
     $("#timestampSummary").textContent = "共 0 個 Ground Truth 時間點";
     return;
   }
@@ -442,7 +272,7 @@ function renderSelectedVideo() {
     `;
   }
 
-  renderAnnotationStatus(video);
+  renderAnnotationStatus();
 
   renderTimestampRows(video);
 }
@@ -477,6 +307,7 @@ function renderTimestampRows(video) {
               value="${escapeHTML(hours)}"
               data-index="${index}"
               data-part="0"
+              disabled
             >
             <span class="timestamp-separator" aria-hidden="true">:</span>
             <input
@@ -490,6 +321,7 @@ function renderTimestampRows(video) {
               value="${escapeHTML(minutes)}"
               data-index="${index}"
               data-part="1"
+              disabled
             >
             <span class="timestamp-separator" aria-hidden="true">:</span>
             <input
@@ -503,12 +335,14 @@ function renderTimestampRows(video) {
               value="${escapeHTML(seconds)}"
               data-index="${index}"
               data-part="2"
+              disabled
             >
           </div>
           <button
             class="btn btn-small btn-danger remove-timestamp"
             type="button"
             data-index="${index}"
+            disabled
           >刪除</button>
         </div>
       `;
@@ -560,10 +394,7 @@ function renderTimestampRows(video) {
         return;
       }
       sortTimestamps(video.timestamps);
-      saveVideoTimestamps(
-        video,
-        video.timestamps.map(timestampToSeconds)
-      );
+      saveVideoTimestamps();
     });
   });
 
@@ -601,10 +432,7 @@ function renderTimestampRows(video) {
       markAnnotationDirty();
       renderTimestampRows(video);
       renderVideoList();
-      await saveVideoTimestamps(
-        video,
-        video.timestamps.map(timestampToSeconds)
-      );
+      await saveVideoTimestamps();
     });
   });
 }
@@ -620,40 +448,6 @@ function timestampToSeconds(timestamp) {
 
 function sortTimestamps(timestamps) {
   timestamps.sort((a, b) => timestampToSeconds(a) - timestampToSeconds(b));
-}
-
-function getYouTubeVideoId(value) {
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-
-  const allowedHosts = new Set([
-    "youtube.com",
-    "www.youtube.com",
-    "m.youtube.com",
-    "youtu.be",
-    "www.youtu.be"
-  ]);
-  if (!["http:", "https:"].includes(url.protocol) ||
-      !allowedHosts.has(url.hostname.toLowerCase())) {
-    return null;
-  }
-
-  const pathParts = url.pathname.split("/").filter(Boolean);
-  const videoId = url.hostname.toLowerCase().endsWith("youtu.be")
-    ? pathParts[0]
-    : url.pathname === "/watch"
-      ? url.searchParams.get("v")
-      : ["embed", "shorts", "live"].includes(pathParts[0])
-        ? pathParts[1]
-        : null;
-
-  return typeof videoId === "string" && /^[\w-]{11}$/.test(videoId)
-    ? videoId
-    : null;
 }
 
 function renderDatasetOptions(selectedDataset) {
@@ -672,11 +466,11 @@ function renderDatasetOptions(selectedDataset) {
   const currentCompareDataset = $("#compareDatasetSelect").value || "all";
 
   $("#datasetSelect").innerHTML = datasetOptions ||
-    `<option value="">尚未建立 Dataset</option>`;
+    `<option value="">Dataset API 暫停中</option>`;
   $("#annotationDatasetSelect").innerHTML = datasetOptions ||
-    `<option value="">尚未建立 Dataset</option>`;
+    `<option value="">Dataset API 暫停中</option>`;
   $("#compareDatasetSelect").innerHTML = `
-    <option value="all">全部 Dataset</option>
+    <option value="all">Dataset API 暫停中</option>
     ${datasetOptions}
   `;
 
@@ -698,63 +492,21 @@ function renderDatasetOptions(selectedDataset) {
   }).join("");
   $("#deleteDatasetButton").disabled =
     datasetNames.length === 0;
+  disableDatasetApiControls();
   updateOverviewDataset();
 }
 
-$("#createDatasetButton").addEventListener("click", () => {
-  $("#newDatasetName").value = "";
-  $("#createDatasetDialog").showModal();
-  $("#newDatasetName").focus();
-});
+$("#createDatasetButton").addEventListener(
+  "click",
+  showDatasetApiDisabledMessage
+);
 
 $("#cancelCreateDatasetButton").addEventListener("click", () => {
   $("#createDatasetDialog").close();
 });
 
-async function createDataset() {
-  const datasetName = $("#newDatasetName").value.trim();
-  if (!datasetName || datasetName.length > 60) {
-    showToast("請輸入 1 至 60 個字元的 Dataset 名稱。");
-    $("#newDatasetName").focus();
-    return;
-  }
-
-  if (datasetNamesContain(datasetName)) {
-    showToast("這個 Dataset 名稱已存在，請改用其他名稱。");
-    $("#newDatasetName").focus();
-    return;
-  }
-
-  if (["__proto__", "constructor", "prototype"].includes(datasetName.toLowerCase())) {
-    showToast("這個名稱無法使用，請改用其他 Dataset 名稱。");
-    $("#newDatasetName").focus();
-    return;
-  }
-
-  const button = $("#confirmCreateDatasetButton");
-  button.disabled = true;
-  try {
-    const dataset = await datasetApiRequest("datasets", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: datasetName })
-    });
-    datasetRecords.set(dataset.name, dataset);
-    videoData[dataset.name] = [];
-    datasetListLoaded = true;
-    renderDatasetOptions(dataset.name);
-    selectedVideoId = null;
-    annotationDirty = false;
-    renderVideoList();
-    renderSelectedVideo();
-    renderComparison();
-    $("#createDatasetDialog").close();
-    showToast(`已建立 Dataset「${dataset.name}」。`);
-  } catch (error) {
-    handleDatasetApiError("建立 Dataset 失敗", error);
-  } finally {
-    button.disabled = false;
-  }
+function createDataset() {
+  showDatasetApiDisabledMessage();
 }
 
 $("#confirmCreateDatasetButton").addEventListener("click", createDataset);
@@ -763,166 +515,30 @@ $("#createDatasetForm").addEventListener("submit", (event) => {
   createDataset();
 });
 
-function datasetNamesContain(datasetName) {
-  return Array.from(datasetRecords.keys()).some(
-    (name) => name.toLowerCase() === datasetName.toLowerCase()
-  );
-}
-
-$("#deleteDatasetButton").addEventListener("click", async () => {
-  if (datasetRecords.size === 0) {
-    showToast("目前沒有可刪除的 Dataset。");
-    return;
-  }
-
-  $("#deleteDatasetDialog").showModal();
-});
+$("#deleteDatasetButton").addEventListener(
+  "click",
+  showDatasetApiDisabledMessage
+);
 
 $("#cancelDeleteDatasetButton").addEventListener("click", () => {
   $("#deleteDatasetDialog").close();
 });
 
-$("#confirmDeleteDatasetButton").addEventListener("click", async () => {
-  const datasetId = Number($("#deleteDatasetSelect").value);
-  const selectedEntry = Array.from(datasetRecords.entries()).find(
-    ([, dataset]) => dataset.id === datasetId
-  );
-  if (!selectedEntry) {
-    showToast("請選擇要刪除的 Dataset。");
-    return;
-  }
-  const [datasetName, dataset] = selectedEntry;
-  if (!window.confirm(
-    `確定要刪除 Dataset「${datasetName}」嗎？此操作無法復原。`
-  )) {
-    return;
-  }
+$("#confirmDeleteDatasetButton").addEventListener(
+  "click",
+  showDatasetApiDisabledMessage
+);
 
-  const button = $("#deleteDatasetButton");
-  button.disabled = true;
-  try {
-    await datasetApiRequest(`datasets/${dataset.id}`, { method: "DELETE" });
-    datasetRecords.delete(datasetName);
-    delete videoData[datasetName];
-    datasetListLoaded = true;
-    $("#deleteDatasetDialog").close();
-    datasetVideosLoadVersion += 1;
-    selectedVideoId = null;
-    annotationDirty = false;
+$("#addVideoButton").addEventListener(
+  "click",
+  showDatasetApiDisabledMessage
+);
 
-    const nextDatasetName = Array.from(datasetRecords.keys())[0] || "";
-    renderDatasetOptions(nextDatasetName);
-    renderVideoList();
-    renderSelectedVideo();
-    renderComparison();
-    showToast(`已刪除 Dataset「${datasetName}」。`);
-
-    const nextDataset = datasetRecords.get(nextDatasetName);
-    if (nextDataset) {
-      try {
-        await loadDatasetVideos(nextDataset);
-      } catch (error) {
-        handleDatasetApiError("讀取 Dataset 影片失敗", error);
-      }
-    }
-  } catch (error) {
-    handleDatasetApiError("刪除 Dataset 失敗", error);
-    button.disabled = datasetRecords.size === 0;
-  }
-});
-
-$("#addVideoButton").addEventListener("click", async () => {
-  if (addingVideo) return;
-
-  const datasetName = $("#annotationDatasetSelect").value;
-  if (!datasetName || !Object.hasOwn(videoData, datasetName)) {
-    showToast("請先建立並選擇 Dataset。");
-    $("#annotationDatasetSelect").focus();
-    return;
-  }
-  const dataset = datasetRecords.get(datasetName);
-  if (!dataset) {
-    showToast("無法找到目前 Dataset，請重新載入清單。");
-    return;
-  }
-
-  const youtubeUrl = $("#newVideoUrl").value.trim();
-  if (!youtubeUrl) {
-    showToast("請先輸入 YouTube 影片網址。");
-    return;
-  }
-  const youtubeId = getYouTubeVideoId(youtubeUrl);
-  if (!youtubeId) {
-    showToast("請輸入有效的 YouTube 影片網址（youtube.com 或 youtu.be）。");
-    return;
-  }
-
-  const existingVideo = videoData[datasetName].find(
-    (video) => video.youtubeId === youtubeId
-  );
-  if (existingVideo) {
-    $("#newVideoUrl").value = "";
-    selectedVideoId = existingVideo.id;
-    annotationDirty = false;
-    renderVideoList();
-    renderSelectedVideo();
-    showToast("這部影片已存在於目前的 Dataset。");
-    return;
-  }
-
-  const button = $("#addVideoButton");
-  addingVideo = true;
-  button.disabled = true;
-  try {
-    const result = await datasetApiRequest(
-      `datasets/${dataset.id}/videos`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: youtubeUrl })
-      }
-    );
-    const video = videoFromApi(result);
-    const currentVideos = videoData[datasetName];
-    const existingIndex = currentVideos.findIndex(
-      (item) => item.id === video.id || item.youtubeId === video.youtubeId
-    );
-    if (existingIndex >= 0) {
-      currentVideos[existingIndex] = video;
-    } else {
-      currentVideos.push(video);
-    }
-    $("#newVideoUrl").value = "";
-    if ($("#annotationDatasetSelect").value === datasetName) {
-      selectedVideoId = video.id;
-      annotationDirty = false;
-      renderVideoList();
-      renderSelectedVideo();
-    }
-    renderComparison();
-    showToast("已將 YouTube 影片新增至目前的 Dataset。");
-  } catch (error) {
-    handleDatasetApiError("新增影片失敗", error);
-  } finally {
-    addingVideo = false;
-    button.disabled = false;
-  }
-});
-
-$("#annotationDatasetSelect").addEventListener("change", async () => {
-  const dataset = datasetRecords.get($("#annotationDatasetSelect").value);
-  $("#deleteDatasetButton").disabled = !dataset;
+$("#annotationDatasetSelect").addEventListener("change", () => {
   selectedVideoId = null;
   annotationDirty = false;
   renderVideoList();
   renderSelectedVideo();
-  if (!dataset) return;
-
-  try {
-    await loadDatasetVideos(dataset);
-  } catch (error) {
-    handleDatasetApiError("讀取 Dataset 影片失敗", error);
-  }
 });
 
 $("#videoList").addEventListener("change", () => {
@@ -934,36 +550,7 @@ $("#videoList").addEventListener("change", () => {
 
 $("#removeVideoButton").addEventListener("click", removeSelectedVideo);
 
-$("#recordTimestampButton").addEventListener("click", async () => {
-  const video = getSelectedVideo();
-  if (
-    !video ||
-    !youtubePlayer ||
-    youtubePlayerVideoId !== video.id ||
-    timestampSavesInProgress.has(video.id) ||
-    typeof youtubePlayer.getCurrentTime !== "function"
-  ) {
-    showToast("YouTube 播放器尚未就緒，請稍後再試。");
-    return;
-  }
-
-  const currentTime = Math.floor(youtubePlayer.getCurrentTime());
-  if (!Number.isFinite(currentTime) || currentTime < 0) {
-    showToast("目前無法讀取影片播放時間。");
-    return;
-  }
-
-  const timestamp = formatSeconds(currentTime);
-  if (video.timestamps.includes(timestamp)) {
-    showToast(`時間點 ${timestamp} 已經存在。`);
-    return;
-  }
-
-  const timestamps = [...video.timestamps, timestamp]
-    .map(timestampToSeconds)
-    .sort((left, right) => left - right);
-  const saved = await saveVideoTimestamps(video, timestamps);
-  if (!saved) return;
-
-  $("#timestampList").scrollTop = $("#timestampList").scrollHeight;
-});
+$("#recordTimestampButton").addEventListener(
+  "click",
+  showDatasetApiDisabledMessage
+);

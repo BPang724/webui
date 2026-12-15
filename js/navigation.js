@@ -31,7 +31,7 @@ if (sidebarToggle) {
 
 const pageNames = {
   overview: "實驗總覽",
-  workflow: "Workflow 編輯器",
+  workflow: "實驗編輯",
   dataset: "Dataset 標註",
   compare: "實驗比較",
   history: "執行紀錄",
@@ -46,12 +46,40 @@ const experimentPages = new Set([
   "history"
 ]);
 
+$("#brandHome").addEventListener("click", () => {
+  navigateToPage("video");
+});
+
 function navigateToPage(pageName) {
   if (!pageNames[pageName] ||
       (experimentPages.has(pageName) && !canAccessExperiments)) {
     return;
   }
 
+  showPage(pageName);
+
+  if (directoryBindingsError) {
+    initializeDirectoryNavigation().then((loaded) => {
+      if (loaded) loadDirectoryForPageAndReport(pageName);
+    });
+    return;
+  }
+
+  if (directoryBindingsLoaded) {
+    loadDirectoryForPageAndReport(pageName);
+  }
+}
+
+function loadDirectoryForPageAndReport(pageName) {
+  loadDirectoryForPage(pageName).catch((error) => {
+    console.error("載入資料庫目錄失敗", error);
+    showToast(
+      error instanceof Error ? error.message : "無法載入目錄資料。"
+    );
+  });
+}
+
+function showPage(pageName) {
   $$(".page-view").forEach((page) => {
     page.classList.toggle("hidden", page.id !== `page-${pageName}`);
   });
@@ -67,8 +95,9 @@ function navigateToPage(pageName) {
   $("#breadcrumbCurrent").textContent = pageNames[pageName];
 
   if (["overview", "workflow", "dataset", "compare"].includes(pageName)) {
-    loadDatasetsForPage(pageName).catch((error) => {
-      handleDatasetApiError("載入 Dataset 資料失敗", error);
+    loadDatasetsForPage().catch((error) => {
+      console.error("初始化 Dataset 頁面失敗", error);
+      showToast("無法顯示 Dataset 頁面，請重新整理。");
     });
   }
 

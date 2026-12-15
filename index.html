@@ -9,14 +9,15 @@
     content="AutOutline Lab - 影片分析實驗與參數比較平台"
   >
   <title>AutOutline Lab | 實驗平台</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=9">
   <!-- Classic scripts share the app state; keep this defer order. -->
   <script src="js/shared.js?v=4" defer></script>
-  <script src="js/auth.js?v=4" defer></script>
-  <script src="js/navigation.js?v=4" defer></script>
+  <script src="js/auth.js?v=7" defer></script>
+  <script src="js/navigation.js?v=7" defer></script>
+  <script src="js/directories.js?v=3" defer></script>
   <script src="js/workflow.js?v=4" defer></script>
   <script src="js/experiments.js?v=4" defer></script>
-  <script src="js/dataset.js?v=6" defer></script>
+  <script src="js/dataset.js?v=7" defer></script>
   <script src="js/comparison.js?v=4" defer></script>
   <script src="js/history.js?v=4" defer></script>
   <script src="script.js?v=4" defer></script>
@@ -27,19 +28,30 @@
 
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-top">
+      <button
+        class="sidebar-top sidebar-home"
+        id="brandHome"
+        type="button"
+        aria-label="返回影片觀看首頁"
+        title="返回影片觀看首頁"
+      >
         <div class="brand-logo">A</div>
         <div class="brand-text">
           <div class="brand-name">AutOutline Lab</div>
           <div class="brand-caption">Experiment Platform</div>
         </div>
-      </div>
+      </button>
 
       <div class="sidebar-content">
         <div class="sidebar-section">
           <div class="sidebar-section-title">影片觀看</div>
 
-          <button class="sidebar-link active" data-page="video" title="影片觀看">
+          <button
+            class="sidebar-link active"
+            data-page="video"
+            data-directory-name="影片觀看"
+            title="影片觀看"
+          >
             <span class="sidebar-icon">▶</span>
             <span class="sidebar-label">影片觀看</span>
           </button>
@@ -48,7 +60,12 @@
         <div class="sidebar-section hidden" data-experiment-access>
           <div class="sidebar-section-title">實驗區</div>
 
-          <button class="sidebar-link" data-page="overview" title="實驗總覽">
+          <button
+            class="sidebar-link"
+            data-page="overview"
+            data-directory-name="實驗總覽"
+            title="實驗總覽"
+          >
             <span class="sidebar-icon">▦</span>
             <span class="sidebar-label">實驗總覽</span>
           </button>
@@ -56,23 +73,39 @@
           <button
             class="sidebar-link"
             data-page="workflow"
-            title="Workflow 編輯器"
+            data-directory-name="實驗編輯"
+            title="實驗編輯"
           >
             <span class="sidebar-icon">⌘</span>
-            <span class="sidebar-label">Workflow 編輯器</span>
+            <span class="sidebar-label">實驗編輯</span>
           </button>
 
-          <button class="sidebar-link" data-page="dataset" title="影片標註">
+          <button
+            class="sidebar-link"
+            data-page="dataset"
+            data-directory-name="影片標註"
+            title="影片標註"
+          >
             <span class="sidebar-icon">▤</span>
             <span class="sidebar-label">影片標註</span>
           </button>
 
-          <button class="sidebar-link" data-page="compare" title="實驗比較">
+          <button
+            class="sidebar-link"
+            data-page="compare"
+            data-directory-name="實驗比較"
+            title="實驗比較"
+          >
             <span class="sidebar-icon">▥</span>
             <span class="sidebar-label">實驗比較</span>
           </button>
 
-          <button class="sidebar-link" data-page="history" title="執行紀錄">
+          <button
+            class="sidebar-link"
+            data-page="history"
+            data-directory-name="執行紀錄"
+            title="執行紀錄"
+          >
             <span class="sidebar-icon">◷</span>
             <span class="sidebar-label">執行紀錄</span>
           </button>
@@ -207,7 +240,7 @@
             <div class="card-grid quick-links">
               <button class="card quick-link-card" data-go-page="workflow">
                 <span class="quick-link-icon">⌘</span>
-                <span class="quick-link-title">Workflow 編輯器</span>
+                <span class="quick-link-title">實驗編輯</span>
                 <span class="quick-link-description">
                   調整模組順序、啟用狀態與分析參數。
                 </span>
@@ -237,7 +270,7 @@
           <div class="page-intro">
             <div>
               <p class="eyebrow">PIPELINE CONFIGURATION</p>
-              <h2 class="section-title large-title">Workflow 編輯器</h2>
+              <h2 class="section-title large-title">實驗編輯</h2>
               <p class="page-description">
                 將影片分析流程拆成獨立模組，逐一調整參數，再比較不同設定的實驗結果。
               </p>
@@ -257,8 +290,8 @@
 
               <div class="form-field toolbar-field">
                 <label for="datasetSelect">測試 Dataset</label>
-                <select class="select" id="datasetSelect">
-                  <option value="">尚未建立 Dataset</option>
+                <select class="select" id="datasetSelect" disabled>
+                  <option value="">Dataset API 暫停中</option>
                 </select>
               </div>
 
@@ -486,18 +519,25 @@
               <p class="eyebrow">DATASET & GROUND TRUTH</p>
               <h2 class="section-title large-title">Dataset 標註</h2>
               <p class="page-description">
-                選擇播放清單與影片，建立正確的投影片切換時間點，作為實驗評估的 Ground Truth。
+                頁面介面保留；Dataset、影片與 Ground Truth 操作暫停，等待新 API。
               </p>
             </div>
           </div>
 
+          <section class="card" role="status">
+            <h3 class="section-title">Dataset 功能暫停中</h3>
+            <p class="section-subtitle">
+              頁面會保留；Dataset、影片與 Ground Truth 操作暫時停用，等待新 API。
+            </p>
+          </section>
+
           <section class="card dataset-create-panel">
             <div>
               <h3 class="section-title">Dataset 管理</h3>
-              <p class="section-subtitle">建立 Dataset，或刪除不再使用的清單；請在下方選擇 Dataset 並管理影片。</p>
+              <p class="section-subtitle">Dataset 管理 API 暫停中，相關操作目前停用。</p>
             </div>
             <div class="dataset-create-actions">
-              <button class="btn btn-primary" id="createDatasetButton" type="button">
+              <button class="btn btn-primary" id="createDatasetButton" type="button" disabled>
                 ＋ 新增 Dataset
               </button>
               <button class="btn btn-danger" id="deleteDatasetButton" type="button" disabled>
@@ -509,8 +549,8 @@
           <div class="card dataset-toolbar">
             <div class="form-field">
               <label for="annotationDatasetSelect">播放清單 / Dataset</label>
-              <select class="select" id="annotationDatasetSelect">
-                <option value="">尚未建立 Dataset</option>
+              <select class="select" id="annotationDatasetSelect" disabled>
+                <option value="">Dataset API 暫停中</option>
               </select>
             </div>
 
@@ -521,9 +561,10 @@
                 id="newVideoUrl"
                 type="url"
                 placeholder="貼上 YouTube 影片 URL..."
+                disabled
               >
             </div>
-            <button class="btn btn-primary" id="addVideoButton" type="button">
+            <button class="btn btn-primary" id="addVideoButton" type="button" disabled>
               新增影片
             </button>
           </div>
@@ -535,7 +576,7 @@
             </div>
             <div class="video-selector-controls">
               <select class="select" id="videoList" aria-label="選取影片" disabled>
-                <option value="">尚未選取影片</option>
+                <option value="">Dataset API 暫停中</option>
               </select>
               <button
                 class="btn btn-small btn-danger video-remove-button"
@@ -555,11 +596,11 @@
                   尚未選取影片
                 </h3>
                 <p class="section-subtitle" id="selectedVideoMeta">
-                  請先建立 Dataset 並新增影片
+                  Dataset API 暫停中，標註功能暫不可用。
                 </p>
               </div>
               <span class="badge badge-warning" id="annotationStatus">
-                尚未儲存
+                功能暫停
               </span>
             </div>
 
@@ -577,7 +618,7 @@
                   <div>
                     <h4 class="section-title">投影片切換時間點</h4>
                     <p class="section-subtitle">
-                      記錄目前播放時間會立即儲存；修改或刪除時間點也會自動儲存。
+                      Ground Truth API 暫停中，記錄、修改與刪除時間點的操作目前停用。
                     </p>
                   </div>
 
@@ -613,8 +654,8 @@
           <div class="card compare-toolbar">
             <div class="form-field">
               <label for="compareDatasetSelect">比較 Dataset</label>
-              <select class="select" id="compareDatasetSelect">
-                <option value="all">全部 Dataset</option>
+              <select class="select" id="compareDatasetSelect" disabled>
+                <option value="all">Dataset API 暫停中</option>
               </select>
             </div>
 
@@ -760,11 +801,12 @@
           required
           autocomplete="off"
           placeholder="例如：lecture-slides-2026"
+          disabled
         >
       </div>
       <div class="dataset-dialog-actions">
         <button class="btn" id="cancelCreateDatasetButton" type="button">取消</button>
-        <button class="btn btn-primary" id="confirmCreateDatasetButton" type="button">
+        <button class="btn btn-primary" id="confirmCreateDatasetButton" type="button" disabled>
           建立 Dataset
         </button>
       </div>
@@ -779,11 +821,11 @@
       </p>
       <div class="form-field">
         <label for="deleteDatasetSelect">Dataset</label>
-        <select class="select" id="deleteDatasetSelect" required></select>
+        <select class="select" id="deleteDatasetSelect" required disabled></select>
       </div>
       <div class="dataset-dialog-actions">
         <button class="btn" id="cancelDeleteDatasetButton" type="button">取消</button>
-        <button class="btn btn-danger" id="confirmDeleteDatasetButton" type="button">
+        <button class="btn btn-danger" id="confirmDeleteDatasetButton" type="button" disabled>
           確認刪除
         </button>
       </div>
