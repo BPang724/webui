@@ -91,11 +91,10 @@ $("#runExperimentButton").addEventListener("click", () => {
     return;
   }
 
-  const enabledModules = workflowModules.filter(
-    (module) => module.enabled
-  );
+  const hasEnabledModule =
+    outlineEnabled || workflowModules.some((module) => module.enabled);
 
-  if (enabledModules.length === 0) {
+  if (!hasEnabledModule) {
     showToast("至少需要啟用一個實驗模組。");
     return;
   }

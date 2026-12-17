@@ -1,5 +1,5 @@
-@import url("css/base.css?v=2");
+@import url("css/base.css?v=3");
 @import url("css/components.css");
-@import url("css/workflow.css");
+@import url("css/workflow.css?v=2");
 @import url("css/data-views.css?v=2");
 @import url("css/responsive.css?v=2");

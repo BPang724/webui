@@ -7,6 +7,7 @@ function initializeApp() {
   renderDatasetOptions();
   renderWorkflowModules();
   renderInspector();
+  renderOutlineSettings();
 
   renderOverview();
   renderWorkflowExperiments();

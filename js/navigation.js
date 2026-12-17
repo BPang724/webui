@@ -3,6 +3,27 @@
 /* ---------- Sidebar 收合 ---------- */
 
 const sidebarToggle = $("#sidebarToggle");
+const workflowSubmenu = $("#workflowSubmenu");
+const workflowSubmenuToggle = $("#workflowSubmenuToggle");
+
+function setWorkflowSubmenuExpanded(expanded) {
+  if (!workflowSubmenu || !workflowSubmenuToggle) return;
+
+  workflowSubmenu.classList.toggle("hidden", !expanded);
+  workflowSubmenuToggle.setAttribute("aria-expanded", String(expanded));
+  workflowSubmenuToggle.setAttribute(
+    "aria-label",
+    expanded ? "收合實驗編輯子目錄" : "展開實驗編輯子目錄"
+  );
+  workflowSubmenuToggle.textContent = expanded ? "⌃" : "⌄";
+}
+
+if (workflowSubmenuToggle) {
+  workflowSubmenuToggle.addEventListener("click", () => {
+    const expanded = workflowSubmenuToggle.getAttribute("aria-expanded") === "true";
+    setWorkflowSubmenuExpanded(!expanded);
+  });
+}
 
 function setSidebarCollapsed(collapsed) {
   document.body.classList.toggle("sidebar-collapsed", collapsed);
@@ -31,7 +52,8 @@ if (sidebarToggle) {
 
 const pageNames = {
   overview: "實驗總覽",
-  workflow: "實驗編輯",
+  workflow: "流程設定",
+  outline: "大綱生成",
   dataset: "Playlist 標註",
   compare: "實驗比較",
   history: "執行紀錄",
@@ -41,6 +63,7 @@ const pageNames = {
 const experimentPages = new Set([
   "overview",
   "workflow",
+  "outline",
   "dataset",
   "compare",
   "history"
@@ -54,6 +77,10 @@ function navigateToPage(pageName) {
   if (!pageNames[pageName] ||
       (experimentPages.has(pageName) && !canAccessExperiments)) {
     return;
+  }
+
+  if (pageName === "workflow" || pageName === "outline") {
+    setWorkflowSubmenuExpanded(true);
   }
 
   showPage(pageName);
@@ -85,21 +112,43 @@ function loadDirectoryForPageAndReport(pageName) {
 }
 
 function showPage(pageName) {
+  const isWorkflowPage = pageName === "workflow" || pageName === "outline";
+  const sharedToolbar = $("#workflowSharedToolbar");
+  const toolbarHost = $(`#page-${pageName} .workflow-toolbar-host`);
+  if (sharedToolbar) {
+    if (toolbarHost) {
+      toolbarHost.append(sharedToolbar);
+      sharedToolbar.classList.remove("hidden");
+    } else {
+      sharedToolbar.classList.add("hidden");
+    }
+  }
+
   $$(".page-view").forEach((page) => {
     page.classList.toggle("hidden", page.id !== `page-${pageName}`);
   });
 
   $$(".sidebar-link").forEach((button) => {
+    const isEditorParent =
+      button.dataset.directoryName === "實驗編輯" &&
+      !button.dataset.parentDirectoryName;
+    const isEditorChild =
+      button.dataset.parentDirectoryName === "實驗編輯";
     button.classList.toggle(
       "active",
-      button.dataset.page === pageName
+      (isWorkflowPage && isEditorParent) ||
+      (isEditorChild && button.dataset.page === pageName) ||
+      (!isEditorParent && !isEditorChild && button.dataset.page === pageName)
     );
   });
+  $("#workflowNavGroup")?.classList.toggle("active", isWorkflowPage);
 
   $("#pageTitle").textContent = pageNames[pageName];
   $("#breadcrumbCurrent").textContent = pageNames[pageName];
 
-  if (["overview", "workflow", "dataset", "compare"].includes(pageName)) {
+  if (
+    ["overview", "workflow", "outline", "dataset", "compare"].includes(pageName)
+  ) {
     loadDatasetsForPage().catch((error) => {
       console.error("初始化 Playlist 頁面失敗", error);
       showToast("無法顯示 Playlist 頁面，請重新整理。");

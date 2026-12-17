@@ -218,6 +218,54 @@ body.sidebar-collapsed .main {
   box-shadow: inset 3px 0 0 #aebcff;
 }
 
+.sidebar-parent-row {
+  display: flex;
+  margin-bottom: 7px;
+  overflow: hidden;
+  border-radius: 11px;
+}
+
+.sidebar-parent-row .sidebar-link {
+  width: auto;
+  flex: 1;
+  margin-bottom: 0;
+  border-radius: 11px 0 0 11px;
+}
+
+.sidebar-submenu-toggle {
+  flex: 0 0 42px;
+  border: 0;
+  border-radius: 0 11px 11px 0;
+  color: #dce5fb;
+  background: transparent;
+  font-size: 19px;
+}
+
+.sidebar-submenu-toggle:hover,
+.sidebar-nav-group.active .sidebar-submenu-toggle {
+  color: white;
+  background: #4059bf;
+}
+
+.sidebar-submenu {
+  margin: 0 0 7px;
+}
+
+.sidebar-sublink {
+  min-height: 44px;
+  padding: 10px 12px 10px 52px;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.sidebar-sublink.active {
+  box-shadow: inset 3px 0 0 #aebcff;
+}
+
+body.sidebar-collapsed .sidebar-submenu {
+  display: none;
+}
+
 .sidebar-icon {
   flex: 0 0 28px;
   width: 28px;

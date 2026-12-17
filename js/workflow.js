@@ -246,11 +246,11 @@ const workflowModules = [
   { id: "prescan", enabled: true },
   { id: "detection", enabled: true },
   { id: "alignment", enabled: true },
-  { id: "transcript", enabled: true },
-  { id: "outline", enabled: true }
+  { id: "transcript", enabled: true }
 ];
 
 let selectedModuleId = "input";
+let outlineEnabled = true;
 
 const moduleValues = {};
 
@@ -389,6 +389,39 @@ function renderInspector() {
   });
 }
 
+function renderOutlineSettings() {
+  const definition = moduleDefinitions.outline;
+  const toggle = $("#outlineEnabledToggle");
+  toggle.classList.toggle("on", outlineEnabled);
+  toggle.setAttribute("aria-pressed", String(outlineEnabled));
+
+  $("#outlineForm").innerHTML = `
+    <div class="field-stack">
+      ${definition.fields.map((field) => `
+        <div class="form-field ${field.type === "checkbox" ? "checkbox-field-wrap" : ""}">
+          ${renderField(field, moduleValues.outline[field.key])}
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  $("#outlineForm").querySelectorAll("[data-field]").forEach((fieldElement) => {
+    const key = fieldElement.dataset.field;
+    const updateValue = () => {
+      if (fieldElement.type === "checkbox") {
+        moduleValues.outline[key] = fieldElement.checked;
+      } else if (fieldElement.type === "number") {
+        moduleValues.outline[key] =
+          fieldElement.value === "" ? "" : Number(fieldElement.value);
+      } else {
+        moduleValues.outline[key] = fieldElement.value;
+      }
+    };
+
+    fieldElement.addEventListener("change", updateValue);
+  });
+}
+
 function renderWorkflowModules() {
   $$(".workflow-module").forEach((button) => {
     const moduleId = button.dataset.module;
@@ -418,9 +451,9 @@ function renderWorkflowModules() {
   ).length;
 
   $("#workflowModuleBadge").textContent =
-    `${enabledCount} / ${workflowModules.length} 個模組啟用`;
+    `${enabledCount} / ${workflowModules.length} 個流程模組啟用`;
 
-  $("#overviewModuleCount").textContent = workflowModules.length;
+  $("#overviewModuleCount").textContent = workflowModules.length + 1;
 }
 
 $$(".workflow-module").forEach((button) => {
@@ -455,6 +488,20 @@ $("#resetModuleButton").addEventListener("click", () => {
   showToast(`已還原「${definition.title}」的預設值。`);
 });
 
+$("#outlineEnabledToggle").addEventListener("click", () => {
+  outlineEnabled = !outlineEnabled;
+  renderOutlineSettings();
+});
+
+$("#resetOutlineButton").addEventListener("click", () => {
+  moduleDefinitions.outline.fields.forEach((field) => {
+    moduleValues.outline[field.key] = field.value;
+  });
+
+  renderOutlineSettings();
+  showToast("已還原大綱生成的預設值。");
+});
+
 /* ---------- 模組預設值快照 ---------- */
 
 function getDefaultWorkflowSnapshot() {
@@ -473,7 +520,8 @@ function getDefaultWorkflowSnapshot() {
     enabled: workflowModules.map((module) => ({
       id: module.id,
       enabled: true
-    }))
+    })),
+    outlineEnabled: true
   };
 }
 
@@ -489,6 +537,7 @@ function resetWorkflow() {
   workflowModules.forEach((module) => {
     module.enabled = true;
   });
+  outlineEnabled = defaultWorkflowSnapshot.outlineEnabled;
 
   $("#workflowName").value = "";
   $("#experimentVersion").value = "";
@@ -498,6 +547,7 @@ function resetWorkflow() {
 
   renderWorkflowModules();
   renderInspector();
+  renderOutlineSettings();
   renderWorkflowExperiments();
   updateOverviewDataset();
 

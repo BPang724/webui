@@ -9,18 +9,18 @@
     content="AutOutline Lab - 影片分析實驗與參數比較平台"
   >
   <title>AutOutline Lab | 實驗平台</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <!-- Classic scripts share the app state; keep this defer order. -->
   <script src="js/shared.js?v=4" defer></script>
   <script src="js/auth.js?v=7" defer></script>
-  <script src="js/navigation.js?v=7" defer></script>
-  <script src="js/directories.js?v=3" defer></script>
-  <script src="js/workflow.js?v=4" defer></script>
-  <script src="js/experiments.js?v=4" defer></script>
+  <script src="js/navigation.js?v=8" defer></script>
+  <script src="js/directories.js?v=4" defer></script>
+  <script src="js/workflow.js?v=5" defer></script>
+  <script src="js/experiments.js?v=5" defer></script>
   <script src="js/dataset.js?v=11" defer></script>
   <script src="js/comparison.js?v=4" defer></script>
   <script src="js/history.js?v=4" defer></script>
-  <script src="script.js?v=4" defer></script>
+  <script src="script.js?v=5" defer></script>
 </head>
 
 <body>
@@ -70,15 +70,47 @@
             <span class="sidebar-label">實驗總覽</span>
           </button>
 
-          <button
-            class="sidebar-link"
-            data-page="workflow"
-            data-directory-name="實驗編輯"
-            title="實驗編輯"
-          >
-            <span class="sidebar-icon">⌘</span>
-            <span class="sidebar-label">實驗編輯</span>
-          </button>
+          <div class="sidebar-nav-group" id="workflowNavGroup">
+            <div class="sidebar-parent-row">
+              <button
+                class="sidebar-link"
+                data-page="workflow"
+                data-directory-name="實驗編輯"
+                title="實驗編輯"
+              >
+                <span class="sidebar-icon">⌘</span>
+                <span class="sidebar-label">實驗編輯</span>
+              </button>
+              <button
+                class="sidebar-submenu-toggle"
+                id="workflowSubmenuToggle"
+                type="button"
+                aria-label="展開實驗編輯子目錄"
+                aria-controls="workflowSubmenu"
+                aria-expanded="false"
+              >⌄</button>
+            </div>
+            <div class="sidebar-submenu hidden" id="workflowSubmenu">
+              <button
+                class="sidebar-link sidebar-sublink"
+                data-page="workflow"
+                data-directory-name="流程設定"
+                data-parent-directory-name="實驗編輯"
+                title="流程設定"
+              >
+                <span class="sidebar-label">流程設定</span>
+              </button>
+              <button
+                class="sidebar-link sidebar-sublink"
+                data-page="outline"
+                data-directory-name="大綱生成"
+                data-parent-directory-name="實驗編輯"
+                title="大綱生成"
+              >
+                <span class="sidebar-label">大綱生成</span>
+              </button>
+            </div>
+          </div>
 
           <button
             class="sidebar-link"
@@ -242,7 +274,7 @@
                 <span class="quick-link-icon">⌘</span>
                 <span class="quick-link-title">實驗編輯</span>
                 <span class="quick-link-description">
-                  調整模組順序、啟用狀態與分析參數。
+                  設定分析流程與大綱輸出、評估方式。
                 </span>
               </button>
 
@@ -270,49 +302,51 @@
           <div class="page-intro">
             <div>
               <p class="eyebrow">PIPELINE CONFIGURATION</p>
-              <h2 class="section-title large-title">實驗編輯</h2>
+              <h2 class="section-title large-title">流程設定</h2>
               <p class="page-description">
-                將影片分析流程拆成獨立模組，逐一調整參數，再比較不同設定的實驗結果。
+                調整影片分析流程中的模組順序、啟用狀態與參數。
               </p>
             </div>
           </div>
 
-          <div class="toolbar-card card">
-            <div class="toolbar-fields">
-              <div class="form-field toolbar-field">
-                <label for="workflowName">實驗名稱</label>
-                <input
-                  class="input"
-                  id="workflowName"
-                  placeholder="輸入實驗名稱"
-                >
+          <div class="workflow-toolbar-host">
+            <div class="toolbar-card card" id="workflowSharedToolbar">
+              <div class="toolbar-fields">
+                <div class="form-field toolbar-field">
+                  <label for="workflowName">實驗名稱</label>
+                  <input
+                    class="input"
+                    id="workflowName"
+                    placeholder="輸入實驗名稱"
+                  >
+                </div>
+
+                <div class="form-field toolbar-field">
+                  <label for="datasetSelect">測試 Playlist</label>
+                  <select class="select" id="datasetSelect" disabled>
+                    <option value="">Playlist API 暫停中</option>
+                  </select>
+                </div>
+
+                <div class="form-field toolbar-field version-field">
+                  <label for="experimentVersion">實驗版本</label>
+                  <input
+                    class="input"
+                    id="experimentVersion"
+                    placeholder="例如 v1.1"
+                  >
+                </div>
               </div>
 
-              <div class="form-field toolbar-field">
-                <label for="datasetSelect">測試 Playlist</label>
-                <select class="select" id="datasetSelect" disabled>
-                  <option value="">Playlist API 暫停中</option>
-                </select>
+              <div class="toolbar-actions">
+                <span class="badge" id="workflowModuleBadge">5 個流程模組</span>
+                <button class="btn" id="saveWorkflowButton" type="button">
+                  儲存設定
+                </button>
+                <button class="btn btn-primary" id="runExperimentButton" type="button">
+                  ▶ 執行實驗
+                </button>
               </div>
-
-              <div class="form-field toolbar-field version-field">
-                <label for="experimentVersion">實驗版本</label>
-                <input
-                  class="input"
-                  id="experimentVersion"
-                  placeholder="例如 v1.1"
-                >
-              </div>
-            </div>
-
-            <div class="toolbar-actions">
-              <span class="badge" id="workflowModuleBadge">6 個模組</span>
-              <button class="btn" id="saveWorkflowButton" type="button">
-                儲存設定
-              </button>
-              <button class="btn btn-primary" id="runExperimentButton" type="button">
-                ▶ 執行實驗
-              </button>
             </div>
           </div>
 
@@ -416,23 +450,6 @@
                     <span class="module-status">已啟用</span>
                   </button>
 
-                  <div class="workflow-connector"></div>
-
-                  <button
-                    class="workflow-module"
-                    data-module="outline"
-                    type="button"
-                  >
-                    <span class="module-icon">☷</span>
-                    <span class="module-main">
-                      <span class="module-name">Outline 生成與評估</span>
-                      <span class="module-description">
-                        輸出大綱並與 Ground Truth 比較。
-                      </span>
-                    </span>
-                    <span class="module-status">已啟用</span>
-                  </button>
-
                 </div>
 
                 <div class="canvas-footer">
@@ -509,6 +526,67 @@
                 <tbody id="workflowExperimentTable"></tbody>
               </table>
             </div>
+          </section>
+        </section>
+
+        <!-- ==================== OUTLINE ==================== -->
+        <section class="page-view hidden" id="page-outline" data-experiment-page>
+          <div class="page-intro">
+            <div>
+              <p class="eyebrow">OUTLINE GENERATION</p>
+              <h2 class="section-title large-title">大綱生成</h2>
+              <p class="page-description">
+                設定大綱輸出格式與 Ground Truth 評估方式。
+              </p>
+            </div>
+          </div>
+
+          <div class="workflow-toolbar-host"></div>
+
+          <section class="content-section">
+            <div class="section-heading">
+              <div>
+                <h3 class="section-title">大綱生成與評估</h3>
+                <p class="section-subtitle">
+                  調整輸出格式、時間容許差與評估指標。
+                </p>
+              </div>
+            </div>
+
+            <article class="card inspector-card outline-settings-card">
+              <div class="inspector-header">
+                <div>
+                  <p class="eyebrow">OUTLINE SETTINGS</p>
+                  <h3 class="inspector-title">Outline 生成與評估</h3>
+                  <p class="inspector-description">
+                    設定大綱輸出，以及與 Ground Truth 比較的方式。
+                  </p>
+                </div>
+                <span class="module-number">06</span>
+              </div>
+
+              <div class="inspector-enable-row">
+                <div>
+                  <div class="field-title">啟用大綱生成</div>
+                  <div class="field-hint">關閉後，執行實驗時將略過大綱生成與評估。</div>
+                </div>
+                <button
+                  class="toggle on"
+                  id="outlineEnabledToggle"
+                  type="button"
+                  aria-label="切換大綱生成狀態"
+                  aria-pressed="true"
+                ></button>
+              </div>
+
+              <div class="inspector-form" id="outlineForm"></div>
+
+              <div class="inspector-footer">
+                <button class="btn btn-block" id="resetOutlineButton" type="button">
+                  還原大綱生成預設值
+                </button>
+              </div>
+            </article>
           </section>
         </section>
 

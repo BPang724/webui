@@ -100,6 +100,12 @@ async function initializeDirectoryNavigation() {
   directoryPageLoads.clear();
 
   const buttons = $$("[data-directory-name][data-page]");
+  const rootButtons = buttons.filter(
+    (button) => !button.dataset.parentDirectoryName
+  );
+  const workflowButtons = buttons.filter(
+    (button) => button.dataset.parentDirectoryName === "實驗編輯"
+  );
   buttons.forEach((button) => button.removeAttribute("data-cid"));
 
   try {
@@ -108,13 +114,44 @@ async function initializeDirectoryNavigation() {
       directories.map((directory) => [directory.name, directory])
     );
 
-    buttons.forEach((button) => {
+    rootButtons.forEach((button) => {
       const directory = directoriesByName.get(button.dataset.directoryName);
       if (!directory) return;
 
       button.dataset.cid = String(directory.cid);
       directoryByPage.set(button.dataset.page, directory);
     });
+
+    const workflowDirectory = directoriesByName.get("實驗編輯");
+    if (!workflowDirectory && canAccessExperiments) {
+      throw new Error("資料庫中找不到「實驗編輯」目錄。");
+    }
+
+    if (workflowDirectory) {
+      const workflowChildren = await loadChildDirectories(workflowDirectory.cid);
+      if (workflowChildren.length === 0) {
+        workflowButtons.forEach((button) => {
+          button.dataset.cid = String(workflowDirectory.cid);
+          directoryByPage.set(button.dataset.page, workflowDirectory);
+        });
+      } else {
+        const childrenByName = new Map(
+          workflowChildren.map((directory) => [directory.name, directory])
+        );
+        workflowButtons.forEach((button) => {
+          const directory = childrenByName.get(button.dataset.directoryName);
+          if (!directory) {
+            throw new Error(
+              `資料庫中找不到「${button.dataset.directoryName}」子目錄。`
+            );
+          }
+
+          button.dataset.cid = String(directory.cid);
+          directoryByPage.set(button.dataset.page, directory);
+        });
+      }
+    }
+
     directoryBindingsLoaded = true;
     return true;
   } catch (error) {

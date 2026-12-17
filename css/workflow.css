@@ -1,5 +1,13 @@
 /* Workflow */
 
+.workflow-toolbar-host:empty {
+  display: none;
+}
+
+.outline-settings-card {
+  max-width: 760px;
+}
+
 .workflow-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(350px, 430px);
