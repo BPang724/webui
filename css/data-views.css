@@ -165,11 +165,18 @@
 
 .dataset-toolbar {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(250px, 1.3fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(220px, 1fr) minmax(250px, 1.3fr);
+  align-items: start;
   gap: 18px;
   padding: 22px 24px;
   margin-bottom: 24px;
+}
+
+.dataset-video-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
 }
 
 .video-selector-panel {

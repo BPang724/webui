@@ -9,7 +9,7 @@
     content="AutOutline Lab - 影片分析實驗與參數比較平台"
   >
   <title>AutOutline Lab | 實驗平台</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=11">
   <!-- Classic scripts share the app state; keep this defer order. -->
   <script src="js/shared.js?v=4" defer></script>
   <script src="js/auth.js?v=7" defer></script>
@@ -17,7 +17,7 @@
   <script src="js/directories.js?v=3" defer></script>
   <script src="js/workflow.js?v=4" defer></script>
   <script src="js/experiments.js?v=4" defer></script>
-  <script src="js/dataset.js?v=9" defer></script>
+  <script src="js/dataset.js?v=11" defer></script>
   <script src="js/comparison.js?v=4" defer></script>
   <script src="js/history.js?v=4" defer></script>
   <script src="script.js?v=4" defer></script>
@@ -518,18 +518,8 @@
             <div>
               <p class="eyebrow">PLAYLIST & GROUND TRUTH</p>
               <h2 class="section-title large-title">Playlist 標註</h2>
-              <p class="page-description">
-                可新增 Playlist；影片與 Ground Truth 標註功能暫停，等待後續 API。
-              </p>
             </div>
           </div>
-
-          <section class="card" role="status">
-            <h3 class="section-title">影片與標註功能暫停中</h3>
-            <p class="section-subtitle">
-              Playlist 會建立在「影片標註」目錄下；影片與 Ground Truth 操作暫時停用。
-            </p>
-          </section>
 
           <section class="card dataset-create-panel">
             <div>
@@ -558,17 +548,21 @@
 
             <div class="form-field">
               <label for="newVideoUrl">新增 YouTube 影片</label>
-              <input
-                class="input"
-                id="newVideoUrl"
-                type="url"
-                placeholder="貼上 YouTube 影片 URL..."
-                disabled
-              >
+              <div class="dataset-video-controls">
+                <input
+                  class="input"
+                  id="newVideoUrl"
+                  type="url"
+                  maxlength="400"
+                  required
+                  placeholder="貼上 YouTube 影片 URL..."
+                  disabled
+                >
+                <button class="btn btn-primary" id="addVideoButton" type="button" disabled>
+                  新增影片
+                </button>
+              </div>
             </div>
-            <button class="btn btn-primary" id="addVideoButton" type="button" disabled>
-              新增影片
-            </button>
           </div>
 
           <section class="card video-selector-panel">
@@ -578,7 +572,7 @@
             </div>
             <div class="video-selector-controls">
               <select class="select" id="videoList" aria-label="選取影片" disabled>
-                <option value="">Playlist API 暫停中</option>
+                <option value="">尚無影片</option>
               </select>
               <button
                 class="btn btn-small btn-danger video-remove-button"
@@ -598,11 +592,11 @@
                   尚未選取影片
                 </h3>
                 <p class="section-subtitle" id="selectedVideoMeta">
-                  Playlist API 暫停中，標註功能暫不可用。
+                  選取影片後即可查看影片資訊。
                 </p>
               </div>
               <span class="badge badge-warning" id="annotationStatus">
-                功能暫停
+                尚未選取影片
               </span>
             </div>
 
@@ -620,7 +614,7 @@
                   <div>
                     <h4 class="section-title">投影片切換時間點</h4>
                     <p class="section-subtitle">
-                      Ground Truth API 暫停中，記錄、修改與刪除時間點的操作目前停用。
+                      Ground Truth 時間點目前不會儲存至資料庫。
                     </p>
                   </div>
 

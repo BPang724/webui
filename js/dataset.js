@@ -18,6 +18,8 @@ let renderedPreviewVideoId = null;
 let playlistRecords = [];
 let playlistCreateInProgress = false;
 let playlistDeleteInProgress = false;
+let videoCreateInProgress = false;
+let timestampSaveInProgress = false;
 
 function disableDatasetApiControls() {
   [
@@ -71,10 +73,14 @@ function renderPlaylistOptions(selectedCid) {
   if (!playlistRecords.length) {
     selector.replaceChildren(new Option("尚無 Playlist", ""));
     selector.disabled = true;
+    $("#newVideoUrl").disabled = true;
+    $("#addVideoButton").disabled = true;
     $("#deleteDatasetSelect").replaceChildren(new Option("尚無 Playlist", ""));
     $("#deleteDatasetSelect").disabled = true;
     $("#deleteDatasetButton").disabled = true;
     $("#confirmDeleteDatasetButton").disabled = true;
+    renderVideoList();
+    renderSelectedVideo();
     return;
   }
 
@@ -93,6 +99,8 @@ function renderPlaylistOptions(selectedCid) {
   selector.value = selectedValue;
   deleteSelector.value = selectedValue;
   selector.disabled = false;
+  $("#newVideoUrl").disabled = videoCreateInProgress;
+  $("#addVideoButton").disabled = videoCreateInProgress;
   deleteSelector.disabled = false;
   $("#deleteDatasetButton").disabled = false;
   $("#confirmDeleteDatasetButton").disabled = false;
@@ -114,6 +122,17 @@ async function initializePlaylistManagement() {
     $("#playlistStatus").textContent = playlistRecords.length
       ? `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`
       : "目前沒有 Playlist；新增後會掛在「影片標註」底下。";
+    const selectedCid = Number($("#annotationDatasetSelect").value);
+    if (selectedCid) {
+      try {
+        await loadPlaylistVideos(selectedCid);
+      } catch (error) {
+        console.error("載入 Playlist 影片失敗", error);
+        showToast(
+          error instanceof Error ? error.message : "無法載入 Playlist 影片。"
+        );
+      }
+    }
     createButton.disabled = false;
     nameInput.disabled = false;
     updateCreatePlaylistButton();
@@ -129,6 +148,111 @@ function getCurrentVideoList() {
   return videoData[$("#annotationDatasetSelect").value] || [];
 }
 
+function parsePlaylistVideo(row, expectedCid) {
+  if (
+    !row ||
+    typeof row !== "object" ||
+    row.cid !== expectedCid ||
+    !Number.isInteger(row.oid) ||
+    typeof row.title !== "string" ||
+    typeof row.sourceurl !== "string"
+  ) {
+    throw new Error("CO API 回傳的影片資料格式錯誤。");
+  }
+
+  const youtubeId = extractYouTubeVideoId(row.sourceurl);
+  if (!youtubeId) {
+    throw new Error("Playlist 中有無效的 YouTube 影片網址。");
+  }
+  const groundTruth = parseGroundTruthSeconds(row.ground_truth ?? []);
+  const timestamps = groundTruth.map(secondsToTimestamp);
+
+  return {
+    id: String(row.oid),
+    youtubeId,
+    title: row.title,
+    timestamps,
+    persistedTimestamps: [...timestamps]
+  };
+}
+
+function parseGroundTruthSeconds(value) {
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (seconds) =>
+        !Number.isInteger(seconds) || seconds < 0 || seconds > 359999
+    ) ||
+    new Set(value).size !== value.length
+  ) {
+    throw new Error("影片的 Ground Truth 資料格式錯誤。");
+  }
+  return [...value].sort((first, second) => first - second);
+}
+
+function extractYouTubeVideoId(sourceUrl) {
+  let url;
+  try {
+    url = new URL(sourceUrl);
+  } catch {
+    return null;
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  if (hostname === "youtu.be" || hostname === "www.youtu.be") {
+    return url.pathname.split("/").filter(Boolean)[0] || null;
+  }
+  if (
+    ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"]
+      .includes(hostname)
+  ) {
+    if (url.pathname === "/watch") return url.searchParams.get("v");
+    const [kind, videoId] = url.pathname.split("/").filter(Boolean);
+    if (["embed", "shorts", "live", "v"].includes(kind)) {
+      return videoId || null;
+    }
+  }
+  if (
+    ["youtube-nocookie.com", "www.youtube-nocookie.com"].includes(hostname)
+  ) {
+    const [kind, videoId] = url.pathname.split("/").filter(Boolean);
+    if (kind === "embed") return videoId || null;
+  }
+  return null;
+}
+
+async function loadPlaylistVideos(cid) {
+  const playlistKey = String(cid);
+  videoData[playlistKey] = [];
+  renderVideoList();
+  renderSelectedVideo();
+  if ($("#annotationDatasetSelect").value === playlistKey) {
+    $("#newVideoUrl").disabled = true;
+    $("#addVideoButton").disabled = true;
+  }
+
+  try {
+    const rows = await loadDirectoryObjects(cid);
+    if (!Array.isArray(rows)) {
+      throw new Error("CO API 回傳格式錯誤。");
+    }
+    videoData[playlistKey] = rows.map((row) => parsePlaylistVideo(row, cid));
+    if ($("#annotationDatasetSelect").value === playlistKey) {
+      selectedVideoId = videoData[playlistKey][0]?.id || null;
+      renderVideoList();
+      renderSelectedVideo();
+    }
+  } finally {
+    if ($("#annotationDatasetSelect").value === playlistKey) {
+      const canAddVideo = playlistRecords.some(
+        (playlist) => playlist.cid === cid
+      );
+      $("#newVideoUrl").disabled = !canAddVideo || videoCreateInProgress;
+      $("#addVideoButton").disabled = !canAddVideo || videoCreateInProgress;
+    }
+  }
+}
+
 function getSelectedVideo() {
   return getCurrentVideoList().find(
     (video) => video.id === selectedVideoId
@@ -139,6 +263,7 @@ function markAnnotationDirty() {
   annotationDirty = true;
   $("#annotationStatus").textContent = "尚未儲存";
   $("#annotationStatus").className = "badge badge-warning";
+  updateRecordTimestampButton();
 }
 
 function renderAnnotationStatus() {
@@ -150,9 +275,98 @@ function renderAnnotationStatus() {
     : "badge badge-success";
 }
 
-async function saveVideoTimestamps() {
-  showDatasetApiDisabledMessage();
-  return false;
+function updateRecordTimestampButton() {
+  const video = getSelectedVideo();
+  $("#recordTimestampButton").disabled =
+    !canAccessExperiments ||
+    annotationDirty ||
+    !video ||
+    !youtubePlayerReady ||
+    youtubePlayerVideoId !== video.id ||
+    timestampSaveInProgress;
+}
+
+async function saveVideoTimestamps(video = getSelectedVideo()) {
+  const playlistCid = Number($("#annotationDatasetSelect").value);
+  if (
+    !video ||
+    !playlistRecords.some((playlist) => playlist.cid === playlistCid)
+  ) {
+    showToast("請先選擇 Playlist 和影片。");
+    return false;
+  }
+  if (timestampSaveInProgress) return false;
+  if (video.timestamps.some((timestamp) => !isValidTimestamp(timestamp))) {
+    restorePersistedTimestamps(video);
+    showToast("請輸入完整的 HH:MM:SS 時間點。");
+    return false;
+  }
+
+  const groundTruth = video.timestamps.map(timestampToSeconds);
+  timestampSaveInProgress = true;
+  markAnnotationDirty();
+  renderTimestampRows(video);
+  updateRecordTimestampButton();
+
+  try {
+    const response = await fetch(
+      new URL(
+        `api/root/co/${encodeURIComponent(playlistCid)}/${encodeURIComponent(video.id)}/ground-truth`,
+        window.location.href
+      ),
+      {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ground_truth: groundTruth })
+      }
+    );
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        typeof result.detail === "string"
+          ? result.detail
+          : `儲存時間點失敗（HTTP ${response.status}）。`
+      );
+    }
+    if (result.oid !== Number(video.id)) {
+      throw new Error("Ground Truth API 回傳的影片資料不一致。");
+    }
+
+    const savedTimestamps = parseGroundTruthSeconds(
+      result.ground_truth
+    ).map(secondsToTimestamp);
+    video.timestamps = savedTimestamps;
+    video.persistedTimestamps = [...savedTimestamps];
+    for (const [cid, videos] of Object.entries(videoData)) {
+      const cachedVideo = videos.find((item) => item.id === video.id);
+      if (!cachedVideo) continue;
+      cachedVideo.timestamps = [...savedTimestamps];
+      cachedVideo.persistedTimestamps = [...savedTimestamps];
+      invalidateDirectoryObjects(Number(cid));
+    }
+    annotationDirty = false;
+    renderAnnotationStatus();
+    return true;
+  } catch (error) {
+    video.timestamps = [...video.persistedTimestamps];
+    annotationDirty = false;
+    renderAnnotationStatus();
+    console.error("儲存 Ground Truth 時間點失敗", error);
+    showToast(
+      error instanceof Error
+        ? error.message
+        : "儲存 Ground Truth 時間點失敗。"
+    );
+    return false;
+  } finally {
+    timestampSaveInProgress = false;
+    updateRecordTimestampButton();
+    if (getSelectedVideo()?.id === video.id) {
+      renderTimestampRows(video);
+      renderVideoList();
+    }
+  }
 }
 
 function loadYouTubeIframeApi() {
@@ -193,7 +407,7 @@ function destroyYouTubePlayer() {
   youtubePlayerGeneration += 1;
   youtubePlayerVideoId = null;
   youtubePlayerReady = false;
-  $("#recordTimestampButton").disabled = true;
+  updateRecordTimestampButton();
   if (youtubePlayer) {
     youtubePlayer.destroy();
     youtubePlayer = null;
@@ -222,13 +436,13 @@ async function initializeYouTubePlayer(video) {
             selectedVideoId === video.id
           ) {
             youtubePlayerReady = true;
-            $("#recordTimestampButton").disabled = false;
+            updateRecordTimestampButton();
           }
         },
         onError: (event) => {
           if (generation !== youtubePlayerGeneration) return;
           youtubePlayerReady = false;
-          $("#recordTimestampButton").disabled = true;
+          updateRecordTimestampButton();
           console.error("YouTube 播放器錯誤", event.data);
           showToast("YouTube 影片無法播放，請確認影片允許嵌入。");
         }
@@ -255,10 +469,10 @@ function renderVideoList() {
   videoSelect.innerHTML = videos.length
     ? videos.map((video) => `
       <option value="${escapeHTML(video.id)}">
-        ${escapeHTML(video.title)} · ${escapeHTML(video.duration)} · ${video.timestamps.length} 個時間點
+        ${escapeHTML(video.title)} · ${video.timestamps.length} 個時間點
       </option>
     `).join("")
-    : `<option value="">Playlist API 暫停中</option>`;
+    : `<option value="">尚無影片</option>`;
   videoSelect.value = selectedVideoId === null ? "" : String(selectedVideoId);
   removeVideoButton.hidden = !selectedVideoId;
 }
@@ -277,25 +491,28 @@ function renderSelectedVideo() {
     const hasDataset = Boolean($("#annotationDatasetSelect").value);
     $("#selectedVideoTitle").textContent = "尚未選取影片";
     $("#selectedVideoMeta").textContent = hasDataset
-      ? "Playlist API 暫停中，無法載入影片。"
-      : "Playlist API 暫停中，相關功能暫不可用。";
-    $("#annotationStatus").textContent = "功能暫停";
+      ? "此 Playlist 目前沒有影片。"
+      : "請先新增 Playlist。";
+    $("#annotationStatus").textContent = "尚無影片";
     $("#annotationStatus").className = "badge badge-warning";
     preview.className = "video-preview";
     preview.innerHTML = `
       <div class="preview-icon">▶</div>
-      <h4>Playlist API 暫停中</h4>
-      <p>頁面保留，但 Playlist、影片與 Ground Truth 操作目前停用。</p>
+      <h4>${hasDataset ? "尚無影片" : "尚未選取 Playlist"}</h4>
+      <p>${hasDataset ? "貼上 YouTube 網址即可新增影片。" : "新增或選取 Playlist 後即可管理影片。"}</p>
     `;
     $("#timestampList").innerHTML =
-      `<div class="timestamp-empty">時間標註功能暫停中。</div>`;
+      `<div class="timestamp-empty">新增影片後即可記錄 Ground Truth 時間點。</div>`;
     $("#timestampSummary").textContent = "共 0 個 Ground Truth 時間點";
     return;
   }
 
   $("#selectedVideoTitle").textContent = video.title;
-  $("#selectedVideoMeta").textContent =
-    `${$("#annotationDatasetSelect").value} · 影片長度 ${video.duration}`;
+  const selectedPlaylist = playlistRecords.find(
+    (playlist) =>
+      String(playlist.cid) === $("#annotationDatasetSelect").value
+  );
+  $("#selectedVideoMeta").textContent = selectedPlaylist?.name || "Playlist";
   if (video.youtubeId && renderedPreviewVideoId !== video.id) {
     destroyYouTubePlayer();
     renderedPreviewVideoId = video.id;
@@ -334,6 +551,8 @@ function renderSelectedVideo() {
 
 function renderTimestampRows(video) {
   const timestamps = video.timestamps;
+  const timestampControlsDisabled =
+    !canAccessExperiments || timestampSaveInProgress;
 
   if (!timestamps.length) {
     $("#timestampList").innerHTML = `
@@ -362,7 +581,7 @@ function renderTimestampRows(video) {
               value="${escapeHTML(hours)}"
               data-index="${index}"
               data-part="0"
-              disabled
+              ${timestampControlsDisabled ? "disabled" : ""}
             >
             <span class="timestamp-separator" aria-hidden="true">:</span>
             <input
@@ -376,7 +595,7 @@ function renderTimestampRows(video) {
               value="${escapeHTML(minutes)}"
               data-index="${index}"
               data-part="1"
-              disabled
+              ${timestampControlsDisabled ? "disabled" : ""}
             >
             <span class="timestamp-separator" aria-hidden="true">:</span>
             <input
@@ -390,14 +609,14 @@ function renderTimestampRows(video) {
               value="${escapeHTML(seconds)}"
               data-index="${index}"
               data-part="2"
-              disabled
+              ${timestampControlsDisabled ? "disabled" : ""}
             >
           </div>
           <button
             class="btn btn-small btn-danger remove-timestamp"
             type="button"
             data-index="${index}"
-            disabled
+            ${timestampControlsDisabled ? "disabled" : ""}
           >刪除</button>
         </div>
       `;
@@ -433,10 +652,12 @@ function renderTimestampRows(video) {
 
     input.addEventListener("change", () => {
       const value = video.timestamps[Number(input.dataset.index)];
-      if (!value || value.split(":").some((part) => part.length !== 2)) return;
+      if (!value || value.split(":").some((part) => part.length !== 2)) {
+        return;
+      }
       if (!isValidTimestamp(value)) {
         showToast("分鐘和秒鐘需介於 00 至 59。");
-        input.focus();
+        restorePersistedTimestamps(video);
         return;
       }
       if (video.timestamps.some((timestamp, timestampIndex) =>
@@ -449,7 +670,7 @@ function renderTimestampRows(video) {
         return;
       }
       sortTimestamps(video.timestamps);
-      saveVideoTimestamps();
+      void saveVideoTimestamps(video);
     });
   });
 
@@ -482,18 +703,51 @@ function renderTimestampRows(video) {
 
   $$(".remove-timestamp").forEach((button) => {
     button.addEventListener("click", async () => {
+      if (timestampSaveInProgress) return;
       const index = Number(button.dataset.index);
       video.timestamps.splice(index, 1);
       markAnnotationDirty();
       renderTimestampRows(video);
       renderVideoList();
-      await saveVideoTimestamps();
+      await saveVideoTimestamps(video);
     });
   });
 }
 
+function restorePersistedTimestamps(video) {
+  video.timestamps = [...video.persistedTimestamps];
+  if (getSelectedVideo()?.id !== video.id) return;
+  annotationDirty = false;
+  renderAnnotationStatus();
+  updateRecordTimestampButton();
+  renderTimestampRows(video);
+  renderVideoList();
+}
+
+function discardUncommittedTimestampEdits() {
+  if (!annotationDirty || timestampSaveInProgress) return;
+
+  for (const videos of Object.values(videoData)) {
+    for (const video of videos) {
+      video.timestamps = [...video.persistedTimestamps];
+    }
+  }
+  annotationDirty = false;
+}
+
 function isValidTimestamp(value) {
   return /^\d{2}:[0-5]\d:[0-5]\d$/.test(value);
+}
+
+function secondsToTimestamp(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+  return [
+    String(hours).padStart(2, "0"),
+    String(minutes).padStart(2, "0"),
+    String(remainingSeconds).padStart(2, "0")
+  ].join(":");
 }
 
 function timestampToSeconds(timestamp) {
@@ -501,8 +755,51 @@ function timestampToSeconds(timestamp) {
   return hours * 3600 + minutes * 60 + seconds;
 }
 
+async function recordCurrentTimestamp() {
+  const video = getSelectedVideo();
+  if (
+    !video ||
+    !canAccessExperiments ||
+    !youtubePlayerReady ||
+    !youtubePlayer ||
+    youtubePlayerVideoId !== video.id
+  ) {
+    showToast("請先選取可播放的影片。");
+    return;
+  }
+  if (timestampSaveInProgress) return;
+
+  const seconds = Math.floor(youtubePlayer.getCurrentTime());
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > 359999) {
+    showToast("無法讀取有效的影片時間。");
+    return;
+  }
+  if (
+    video.timestamps.some(
+      (timestamp) =>
+        isValidTimestamp(timestamp) &&
+        timestampToSeconds(timestamp) === seconds
+    )
+  ) {
+    showToast("這個秒數已經記錄。");
+    return;
+  }
+
+  video.timestamps.push(secondsToTimestamp(seconds));
+  sortTimestamps(video.timestamps);
+  markAnnotationDirty();
+  renderTimestampRows(video);
+  renderVideoList();
+  if (await saveVideoTimestamps(video)) {
+    showToast(`已記錄 ${secondsToTimestamp(seconds)}。`);
+  }
+}
+
 function sortTimestamps(timestamps) {
-  timestamps.sort((a, b) => timestampToSeconds(a) - timestampToSeconds(b));
+  timestamps.sort(
+    (first, second) =>
+      timestampToSeconds(first) - timestampToSeconds(second)
+  );
 }
 
 function renderDatasetOptions(selectedDataset) {
@@ -625,6 +922,12 @@ async function createPlaylist() {
     renderPlaylistOptions(result.cid);
     $("#playlistStatus").textContent =
       `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`;
+    try {
+      await loadPlaylistVideos(result.cid);
+    } catch (error) {
+      console.error("Playlist 已建立，但影片清單載入失敗", error);
+      showToast("Playlist 已建立，但目前無法載入影片清單。");
+    }
     $("#createDatasetDialog").close();
     nameInput.value = "";
     showToast(`Playlist「${playlistName}」已新增。`);
@@ -675,11 +978,22 @@ async function deletePlaylist() {
     playlistRecords = playlistRecords.filter(
       (item) => item.cid !== playlist.cid
     );
+    delete videoData[String(playlist.cid)];
+    invalidateDirectoryObjects(playlist.cid);
     invalidateChildDirectories(annotationDirectory.cid);
     renderPlaylistOptions();
     $("#playlistStatus").textContent = playlistRecords.length
       ? `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`
       : "目前沒有 Playlist；新增後會掛在「影片標註」底下。";
+    const selectedCid = Number($("#annotationDatasetSelect").value);
+    if (selectedCid) {
+      try {
+        await loadPlaylistVideos(selectedCid);
+      } catch (error) {
+        console.error("Playlist 已刪除，但影片清單載入失敗", error);
+        showToast("Playlist 已刪除，但目前無法載入其他 Playlist 的影片。");
+      }
+    }
     $("#deleteDatasetDialog").close();
     showToast(`Playlist「${playlist.name}」已刪除。`);
   } catch (error) {
@@ -713,28 +1027,106 @@ $("#cancelDeleteDatasetButton").addEventListener("click", () => {
 
 $("#confirmDeleteDatasetButton").addEventListener("click", deletePlaylist);
 
-$("#addVideoButton").addEventListener(
-  "click",
-  showDatasetApiDisabledMessage
-);
+async function addVideoToPlaylist() {
+  if (videoCreateInProgress) return;
+
+  const playlistCid = Number($("#annotationDatasetSelect").value);
+  const sourceUrl = $("#newVideoUrl").value.trim();
+  if (!playlistRecords.some((playlist) => playlist.cid === playlistCid)) {
+    showToast("請先選擇 Playlist。");
+    return;
+  }
+  if (!sourceUrl) {
+    showToast("請貼上 YouTube 影片網址。");
+    $("#newVideoUrl").focus();
+    return;
+  }
+
+  videoCreateInProgress = true;
+  $("#newVideoUrl").disabled = true;
+  $("#addVideoButton").disabled = true;
+  try {
+    const response = await fetch(
+      new URL(
+        `api/root/co/${encodeURIComponent(playlistCid)}`,
+        window.location.href
+      ),
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_url: sourceUrl })
+      }
+    );
+    const result = await response.json();
+    if (!response.ok) {
+      if (response.status === 409) {
+        throw new Error("此影片已存在於所選 Playlist。");
+      }
+      if (response.status === 403) {
+        throw new Error("目前帳號沒有新增影片的權限。");
+      }
+      throw new Error(
+        typeof result.detail === "string"
+          ? result.detail
+          : `新增影片失敗（HTTP ${response.status}）。`
+      );
+    }
+
+    const video = parsePlaylistVideo(result, playlistCid);
+    const videos = videoData[String(playlistCid)] || [];
+    if (videos.some((item) => item.id === video.id)) {
+      throw new Error("影片已存在於目前清單中，請重新載入頁面。");
+    }
+    videos.push(video);
+    videoData[String(playlistCid)] = videos;
+    invalidateDirectoryObjects(playlistCid);
+    selectedVideoId = video.id;
+    renderVideoList();
+    renderSelectedVideo();
+    $("#newVideoUrl").value = "";
+    showToast(`影片「${video.title}」已新增。`);
+  } catch (error) {
+    console.error("新增影片失敗", error);
+    showToast(
+      error instanceof Error ? error.message : "新增影片失敗。"
+    );
+  } finally {
+    videoCreateInProgress = false;
+    const hasPlaylist = playlistRecords.some(
+      (playlist) =>
+        playlist.cid === Number($("#annotationDatasetSelect").value)
+    );
+    $("#newVideoUrl").disabled = !hasPlaylist;
+    $("#addVideoButton").disabled = !hasPlaylist;
+  }
+}
+
+$("#addVideoButton").addEventListener("click", addVideoToPlaylist);
 
 $("#annotationDatasetSelect").addEventListener("change", () => {
+  discardUncommittedTimestampEdits();
   selectedVideoId = null;
-  annotationDirty = false;
   renderVideoList();
   renderSelectedVideo();
+  const playlistCid = Number($("#annotationDatasetSelect").value);
+  if (playlistCid) {
+    loadPlaylistVideos(playlistCid).catch((error) => {
+      console.error("載入 Playlist 影片失敗", error);
+      showToast(
+        error instanceof Error ? error.message : "無法載入 Playlist 影片。"
+      );
+    });
+  }
 });
 
 $("#videoList").addEventListener("change", () => {
-  selectedVideoId = Number($("#videoList").value) || null;
-  annotationDirty = false;
+  discardUncommittedTimestampEdits();
+  selectedVideoId = $("#videoList").value || null;
   renderVideoList();
   renderSelectedVideo();
 });
 
 $("#removeVideoButton").addEventListener("click", removeSelectedVideo);
 
-$("#recordTimestampButton").addEventListener(
-  "click",
-  showDatasetApiDisabledMessage
-);
+$("#recordTimestampButton").addEventListener("click", recordCurrentTimestamp);

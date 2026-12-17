@@ -69,6 +69,10 @@ function invalidateChildDirectories(parentId) {
   directoryChildrenCache.delete(parentId);
 }
 
+function invalidateDirectoryObjects(cid) {
+  directoryObjectsCache.delete(cid);
+}
+
 async function loadDirectoryObjects(cid) {
   if (directoryObjectsCache.has(cid)) {
     return directoryObjectsCache.get(cid);
