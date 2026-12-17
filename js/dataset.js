@@ -15,18 +15,14 @@ let youtubePlayerVideoId = null;
 let youtubePlayerReady = false;
 let youtubePlayerGeneration = 0;
 let renderedPreviewVideoId = null;
+let playlistRecords = [];
+let playlistCreateInProgress = false;
+let playlistDeleteInProgress = false;
 
 function disableDatasetApiControls() {
   [
-    "#createDatasetButton",
-    "#deleteDatasetButton",
     "#datasetSelect",
-    "#annotationDatasetSelect",
     "#compareDatasetSelect",
-    "#newDatasetName",
-    "#confirmCreateDatasetButton",
-    "#deleteDatasetSelect",
-    "#confirmDeleteDatasetButton",
     "#newVideoUrl",
     "#addVideoButton",
     "#videoList",
@@ -38,7 +34,7 @@ function disableDatasetApiControls() {
 }
 
 function showDatasetApiDisabledMessage() {
-  showToast("Playlist、影片與時間標註功能暫停中。");
+  showToast("影片與時間標註功能暫停中。");
 }
 
 disableDatasetApiControls();
@@ -68,6 +64,65 @@ async function ensureDatasetListLoaded() {
 
 async function loadDatasetsForPage() {
   await ensureDatasetListLoaded();
+}
+
+function renderPlaylistOptions(selectedCid) {
+  const selector = $("#annotationDatasetSelect");
+  if (!playlistRecords.length) {
+    selector.replaceChildren(new Option("尚無 Playlist", ""));
+    selector.disabled = true;
+    $("#deleteDatasetSelect").replaceChildren(new Option("尚無 Playlist", ""));
+    $("#deleteDatasetSelect").disabled = true;
+    $("#deleteDatasetButton").disabled = true;
+    $("#confirmDeleteDatasetButton").disabled = true;
+    return;
+  }
+
+  const createOptions = () => playlistRecords.map(
+    (playlist) => new Option(playlist.name, String(playlist.cid))
+  );
+  selector.replaceChildren(...createOptions());
+  const deleteSelector = $("#deleteDatasetSelect");
+  deleteSelector.replaceChildren(...createOptions());
+  const selectionExists = playlistRecords.some(
+    (playlist) => playlist.cid === selectedCid
+  );
+  const selectedValue = String(
+    selectionExists ? selectedCid : playlistRecords[0].cid
+  );
+  selector.value = selectedValue;
+  deleteSelector.value = selectedValue;
+  selector.disabled = false;
+  deleteSelector.disabled = false;
+  $("#deleteDatasetButton").disabled = false;
+  $("#confirmDeleteDatasetButton").disabled = false;
+}
+
+async function initializePlaylistManagement() {
+  if (!canAccessExperiments) return;
+
+  const createButton = $("#createDatasetButton");
+  const nameInput = $("#newDatasetName");
+  try {
+    const annotationDirectory = directoryByPage.get("dataset");
+    if (!annotationDirectory) {
+      throw new Error("資料庫中找不到「影片標註」目錄。");
+    }
+
+    playlistRecords = await loadChildDirectories(annotationDirectory.cid);
+    renderPlaylistOptions();
+    $("#playlistStatus").textContent = playlistRecords.length
+      ? `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`
+      : "目前沒有 Playlist；新增後會掛在「影片標註」底下。";
+    createButton.disabled = false;
+    nameInput.disabled = false;
+    updateCreatePlaylistButton();
+  } catch (error) {
+    console.error("載入 Playlist 失敗", error);
+    showToast(
+      error instanceof Error ? error.message : "無法載入 Playlist。"
+    );
+  }
 }
 
 function getCurrentVideoList() {
@@ -461,13 +516,9 @@ function renderDatasetOptions(selectedDataset) {
   const fallbackDataset = datasetNames[0] || "";
   const currentWorkflowDataset =
     selectedDataset ?? ($("#datasetSelect").value || fallbackDataset);
-  const currentAnnotationDataset =
-    selectedDataset ?? ($("#annotationDatasetSelect").value || fallbackDataset);
   const currentCompareDataset = $("#compareDatasetSelect").value || "all";
 
   $("#datasetSelect").innerHTML = datasetOptions ||
-    `<option value="">Playlist API 暫停中</option>`;
-  $("#annotationDatasetSelect").innerHTML = datasetOptions ||
     `<option value="">Playlist API 暫停中</option>`;
   $("#compareDatasetSelect").innerHTML = `
     <option value="all">Playlist API 暫停中</option>
@@ -477,57 +528,190 @@ function renderDatasetOptions(selectedDataset) {
   $("#datasetSelect").value = datasetNames.includes(currentWorkflowDataset)
     ? currentWorkflowDataset
     : "";
-  $("#annotationDatasetSelect").value =
-    datasetNames.includes(currentAnnotationDataset)
-      ? currentAnnotationDataset
-      : "";
   $("#compareDatasetSelect").value =
     currentCompareDataset === "all" ||
     datasetNames.includes(currentCompareDataset)
       ? currentCompareDataset
       : "all";
-  $("#deleteDatasetSelect").innerHTML = datasetNames.map((datasetName) => {
-    const dataset = datasetRecords.get(datasetName);
-    return `<option value="${escapeHTML(dataset.id)}">${escapeHTML(datasetName)}</option>`;
-  }).join("");
-  $("#deleteDatasetButton").disabled =
-    datasetNames.length === 0;
   disableDatasetApiControls();
   updateOverviewDataset();
 }
 
-$("#createDatasetButton").addEventListener(
-  "click",
-  showDatasetApiDisabledMessage
-);
+function updateCreatePlaylistButton() {
+  const nameInput = $("#newDatasetName");
+  $("#confirmCreateDatasetButton").disabled =
+    nameInput.disabled || !nameInput.value.trim() || playlistCreateInProgress;
+}
+
+$("#newDatasetName").addEventListener("input", updateCreatePlaylistButton);
+
+$("#createDatasetButton").addEventListener("click", () => {
+  const nameInput = $("#newDatasetName");
+  nameInput.value = "";
+  updateCreatePlaylistButton();
+  $("#createDatasetDialog").showModal();
+  nameInput.focus();
+});
 
 $("#cancelCreateDatasetButton").addEventListener("click", () => {
   $("#createDatasetDialog").close();
 });
 
-function createDataset() {
-  showDatasetApiDisabledMessage();
+async function createPlaylist() {
+  if (playlistCreateInProgress) return;
+
+  const nameInput = $("#newDatasetName");
+  const playlistName = nameInput.value.trim();
+  const annotationDirectory = directoryByPage.get("dataset");
+  if (!annotationDirectory) {
+    showToast("資料庫中找不到「影片標註」目錄。");
+    return;
+  }
+  if (!playlistName) {
+    showToast("請輸入 Playlist 名稱。");
+    nameInput.focus();
+    return;
+  }
+
+  playlistCreateInProgress = true;
+  updateCreatePlaylistButton();
+  try {
+    const response = await fetch(
+      new URL(
+        `api/subclass/pcid/${encodeURIComponent(annotationDirectory.cid)}`,
+        window.location.href
+      ),
+      {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: playlistName })
+      }
+    );
+    const result = await response.json();
+    if (!response.ok) {
+      if (response.status === 409) {
+        throw new Error("此 Playlist 名稱已存在，請使用其他名稱。");
+      }
+      if (response.status === 403) {
+        throw new Error("目前帳號沒有新增 Playlist 的權限。");
+      }
+      throw new Error(
+        typeof result.detail === "string"
+          ? result.detail
+          : `新增 Playlist 失敗（HTTP ${response.status}）。`
+      );
+    }
+    if (
+      !result ||
+      !Number.isInteger(result.cid) ||
+      result.pcid !== annotationDirectory.cid ||
+      result.child_name !== playlistName ||
+      result.requires_experiment_access !== true
+    ) {
+      throw new Error("Playlist API 回傳資料格式錯誤。");
+    }
+
+    invalidateChildDirectories(annotationDirectory.cid);
+    playlistRecords = [
+      ...playlistRecords.filter((playlist) => playlist.cid !== result.cid),
+      {
+        cid: result.cid,
+        pcid: result.pcid,
+        name: result.child_name,
+        requiresExperimentAccess: result.requires_experiment_access
+      }
+    ];
+    renderPlaylistOptions(result.cid);
+    $("#playlistStatus").textContent =
+      `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`;
+    $("#createDatasetDialog").close();
+    nameInput.value = "";
+    showToast(`Playlist「${playlistName}」已新增。`);
+  } catch (error) {
+    console.error("新增 Playlist 失敗", error);
+    showToast(
+      error instanceof Error ? error.message : "新增 Playlist 失敗。"
+    );
+  } finally {
+    playlistCreateInProgress = false;
+    updateCreatePlaylistButton();
+  }
 }
 
-$("#confirmCreateDatasetButton").addEventListener("click", createDataset);
+async function deletePlaylist() {
+  if (playlistDeleteInProgress) return;
+
+  const annotationDirectory = directoryByPage.get("dataset");
+  const playlistCid = Number($("#deleteDatasetSelect").value);
+  const playlist = playlistRecords.find((item) => item.cid === playlistCid);
+  if (!annotationDirectory || !playlist) {
+    showToast("請先選擇要刪除的 Playlist。");
+    return;
+  }
+
+  playlistDeleteInProgress = true;
+  $("#confirmDeleteDatasetButton").disabled = true;
+  try {
+    const response = await fetch(
+      new URL(
+        `api/subclass/pcid/${encodeURIComponent(annotationDirectory.cid)}/${encodeURIComponent(playlist.cid)}`,
+        window.location.href
+      ),
+      { method: "DELETE", credentials: "same-origin" }
+    );
+    if (!response.ok) {
+      let detail = `刪除 Playlist 失敗（HTTP ${response.status}）。`;
+      if (response.headers.get("content-type")?.includes("application/json")) {
+        const result = await response.json();
+        if (typeof result.detail === "string") detail = result.detail;
+      }
+      if (response.status === 409) {
+        detail = "此 Playlist 尚有子目錄或關聯資料，暫時無法刪除。";
+      }
+      throw new Error(detail);
+    }
+
+    playlistRecords = playlistRecords.filter(
+      (item) => item.cid !== playlist.cid
+    );
+    invalidateChildDirectories(annotationDirectory.cid);
+    renderPlaylistOptions();
+    $("#playlistStatus").textContent = playlistRecords.length
+      ? `目前有 ${playlistRecords.length} 個 Playlist，新增後會掛在「影片標註」底下。`
+      : "目前沒有 Playlist；新增後會掛在「影片標註」底下。";
+    $("#deleteDatasetDialog").close();
+    showToast(`Playlist「${playlist.name}」已刪除。`);
+  } catch (error) {
+    console.error("刪除 Playlist 失敗", error);
+    showToast(
+      error instanceof Error ? error.message : "刪除 Playlist 失敗。"
+    );
+  } finally {
+    playlistDeleteInProgress = false;
+    $("#confirmDeleteDatasetButton").disabled =
+      !playlistRecords.some(
+        (item) => item.cid === Number($("#deleteDatasetSelect").value)
+      );
+  }
+}
+
+$("#confirmCreateDatasetButton").addEventListener("click", createPlaylist);
 $("#createDatasetForm").addEventListener("submit", (event) => {
   event.preventDefault();
-  createDataset();
+  createPlaylist();
 });
 
-$("#deleteDatasetButton").addEventListener(
-  "click",
-  showDatasetApiDisabledMessage
-);
+$("#deleteDatasetButton").addEventListener("click", () => {
+  if (!playlistRecords.length) return;
+  $("#deleteDatasetDialog").showModal();
+});
 
 $("#cancelDeleteDatasetButton").addEventListener("click", () => {
   $("#deleteDatasetDialog").close();
 });
 
-$("#confirmDeleteDatasetButton").addEventListener(
-  "click",
-  showDatasetApiDisabledMessage
-);
+$("#confirmDeleteDatasetButton").addEventListener("click", deletePlaylist);
 
 $("#addVideoButton").addEventListener(
   "click",

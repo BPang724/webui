@@ -65,6 +65,10 @@ async function loadChildDirectories(parentId) {
   return directories;
 }
 
+function invalidateChildDirectories(parentId) {
+  directoryChildrenCache.delete(parentId);
+}
+
 async function loadDirectoryObjects(cid) {
   if (directoryObjectsCache.has(cid)) {
     return directoryObjectsCache.get(cid);
@@ -134,6 +138,7 @@ function loadDirectoryForPage(pageName) {
   }
 
   const loadPromise = (async () => {
+    if (pageName === "dataset") return;
     const children = await loadChildDirectories(directory.cid);
     if (children.length) {
       throw new Error(

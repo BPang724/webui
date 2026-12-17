@@ -71,6 +71,11 @@ function navigateToPage(pageName) {
 }
 
 function loadDirectoryForPageAndReport(pageName) {
+  if (pageName === "dataset") {
+    initializePlaylistManagement();
+    return;
+  }
+
   loadDirectoryForPage(pageName).catch((error) => {
     console.error("載入資料庫目錄失敗", error);
     showToast(

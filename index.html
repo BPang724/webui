@@ -17,7 +17,7 @@
   <script src="js/directories.js?v=3" defer></script>
   <script src="js/workflow.js?v=4" defer></script>
   <script src="js/experiments.js?v=4" defer></script>
-  <script src="js/dataset.js?v=7" defer></script>
+  <script src="js/dataset.js?v=9" defer></script>
   <script src="js/comparison.js?v=4" defer></script>
   <script src="js/history.js?v=4" defer></script>
   <script src="script.js?v=4" defer></script>
@@ -519,22 +519,24 @@
               <p class="eyebrow">PLAYLIST & GROUND TRUTH</p>
               <h2 class="section-title large-title">Playlist 標註</h2>
               <p class="page-description">
-                頁面介面保留；Playlist、影片與 Ground Truth 操作暫停，等待新 API。
+                可新增 Playlist；影片與 Ground Truth 標註功能暫停，等待後續 API。
               </p>
             </div>
           </div>
 
           <section class="card" role="status">
-            <h3 class="section-title">Playlist 功能暫停中</h3>
+            <h3 class="section-title">影片與標註功能暫停中</h3>
             <p class="section-subtitle">
-              頁面會保留；Playlist、影片與 Ground Truth 操作暫時停用，等待新 API。
+              Playlist 會建立在「影片標註」目錄下；影片與 Ground Truth 操作暫時停用。
             </p>
           </section>
 
           <section class="card dataset-create-panel">
             <div>
               <h3 class="section-title">Playlist 管理</h3>
-              <p class="section-subtitle">Playlist 管理 API 暫停中，相關操作目前停用。</p>
+              <p class="section-subtitle" id="playlistStatus">
+                登入並取得實驗權限後載入 Playlist。
+              </p>
             </div>
             <div class="dataset-create-actions">
               <button class="btn btn-primary" id="createDatasetButton" type="button" disabled>
@@ -550,7 +552,7 @@
             <div class="form-field">
               <label for="annotationDatasetSelect">Playlist</label>
               <select class="select" id="annotationDatasetSelect" disabled>
-                <option value="">Playlist API 暫停中</option>
+                <option value="">尚無 Playlist</option>
               </select>
             </div>
 
@@ -790,7 +792,7 @@
   <dialog class="dataset-dialog" id="createDatasetDialog">
     <form method="dialog" class="dataset-dialog-content" id="createDatasetForm">
       <h3 class="section-title">新增 Playlist</h3>
-      <p class="section-subtitle">請輸入新的 Playlist 名稱（最多 60 個字元）。</p>
+      <p class="section-subtitle">新增項目會成為「影片標註」目錄的子目錄（最多 60 個字元）。</p>
       <div class="form-field">
         <label for="newDatasetName">Playlist 名稱</label>
         <input
@@ -817,11 +819,13 @@
     <form method="dialog" class="dataset-dialog-content">
       <h3 class="section-title">刪除 Playlist</h3>
       <p class="section-subtitle">
-        選擇要刪除的 Playlist。只會移除 Playlist 及其影片關聯，不會刪除共用影片或 Ground Truth。
+        選擇要刪除的 Playlist。只會移除目錄、繼承與 CO 關聯，不會刪除共用 object。
       </p>
       <div class="form-field">
         <label for="deleteDatasetSelect">Playlist</label>
-        <select class="select" id="deleteDatasetSelect" required disabled></select>
+        <select class="select" id="deleteDatasetSelect" required disabled>
+          <option value="">尚無 Playlist</option>
+        </select>
       </div>
       <div class="dataset-dialog-actions">
         <button class="btn" id="cancelDeleteDatasetButton" type="button">取消</button>
