@@ -840,11 +840,15 @@ function updateCreatePlaylistButton() {
     nameInput.disabled || !nameInput.value.trim() || playlistCreateInProgress;
 }
 
-$("#newDatasetName").addEventListener("input", updateCreatePlaylistButton);
+$("#newDatasetName").addEventListener("input", () => {
+  $("#newDatasetName").setCustomValidity("");
+  updateCreatePlaylistButton();
+});
 
 $("#createDatasetButton").addEventListener("click", () => {
   const nameInput = $("#newDatasetName");
   nameInput.value = "";
+  nameInput.setCustomValidity("");
   updateCreatePlaylistButton();
   $("#createDatasetDialog").showModal();
   nameInput.focus();
@@ -865,10 +869,13 @@ async function createPlaylist() {
     return;
   }
   if (!playlistName) {
+    nameInput.setCustomValidity("請輸入 Playlist 名稱");
     showToast("請輸入 Playlist 名稱。");
     nameInput.focus();
+    nameInput.reportValidity();
     return;
   }
+  nameInput.setCustomValidity("");
 
   playlistCreateInProgress = true;
   updateCreatePlaylistButton();
@@ -1027,20 +1034,52 @@ $("#cancelDeleteDatasetButton").addEventListener("click", () => {
 
 $("#confirmDeleteDatasetButton").addEventListener("click", deletePlaylist);
 
+function isSupportedYouTubeUrl(value) {
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) return false;
+    return [
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "youtube-nocookie.com",
+      "www.youtube-nocookie.com",
+      "youtu.be"
+    ].includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+$("#newVideoUrl").addEventListener("input", () => {
+  $("#newVideoUrl").setCustomValidity("");
+});
+
 async function addVideoToPlaylist() {
   if (videoCreateInProgress) return;
 
   const playlistCid = Number($("#annotationDatasetSelect").value);
-  const sourceUrl = $("#newVideoUrl").value.trim();
+  const sourceUrlInput = $("#newVideoUrl");
+  const sourceUrl = sourceUrlInput.value.trim();
   if (!playlistRecords.some((playlist) => playlist.cid === playlistCid)) {
     showToast("請先選擇 Playlist。");
     return;
   }
   if (!sourceUrl) {
+    sourceUrlInput.setCustomValidity("請貼上 YouTube 影片網址");
     showToast("請貼上 YouTube 影片網址。");
-    $("#newVideoUrl").focus();
+    sourceUrlInput.focus();
+    sourceUrlInput.reportValidity();
     return;
   }
+  if (!isSupportedYouTubeUrl(sourceUrl)) {
+    sourceUrlInput.setCustomValidity("請輸入有效的 YouTube 影片網址");
+    showToast("請輸入有效的 YouTube 影片網址。");
+    sourceUrlInput.focus();
+    sourceUrlInput.reportValidity();
+    return;
+  }
+  sourceUrlInput.setCustomValidity("");
 
   videoCreateInProgress = true;
   $("#newVideoUrl").disabled = true;

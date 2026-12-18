@@ -1,3 +1,4 @@
+https://github.com/BPang724/webui.git
 # Web Programming實作教學
 
 > **課程定位**：Web Programming · 12週漸進式實作
@@ -267,6 +268,9 @@ git push -u origin main
 - AI coding建立基礎專案：create a basic web ui repo so that I can push to github later. start from index.html and README.md with .gitignore for web app.
 - 不須強記git commands，AI可協助： commit "W01: Basic Web UI" and push to https://github.com/<user>/webui.git
 
+## 學習心得
+- 知道如何透過AI Coding建立基礎專案，以及知道.gitignore的重要，若.gitignore沒有寫好的話會導致整個repo變大且無法復原
+- 知道如何架設本機開發
 ---
 
 # W02 — Web UI and HTML
@@ -289,6 +293,7 @@ git push -u origin main
 | `<aside>` | [index.html](index.html#L11) | 主要內容旁邊的輔助內容，例如側邊欄。 |
 | `<main>` | [index.html](index.html#L31) | 頁面的主要內容，一個頁面通常只使用一次。 |
 | `<header>` | [index.html](index.html#L32) | 頁面或區塊的頂部內容，例如標題或選單。 |
+| `<nav>` | [index.html](index.html#L11) | 表示網站內主要導覽區，目前用於側邊欄。 |
 | `<section>` | [index.html](index.html#L38) | 一個有主題的內容區塊，這裡是聊天區域。 |
 | `<h1>` | [index.html](index.html#L40) | 頁面最重要的標題。 |
 | `<p>` | [index.html](index.html#L41) | 一段文字或說明。 |
@@ -304,7 +309,7 @@ git push -u origin main
 - `<div>`：通用區塊容器，本身沒有特殊含義。
 - `<span>`：行內容器，本身沒有特殊含義。
 
-目前頁面沒有使用 `<nav>`。如果要明確表示側邊欄是網站導覽，可以將導覽按鈕放進 `<nav>` 裡。
+目前側邊欄的導覽按鈕已放進帶有 `aria-label="主要導覽"` 的 `<nav>` 中。
 
 ### 為什麼要使用語意化標籤？
 
@@ -323,30 +328,27 @@ git push -u origin main
 
 #### Problem
 我要解決什麼問題？
-
+- 實驗參數調整無法有效
 #### Target Users
 誰會使用？
-
+- 目前只有我
 #### Core Features
-- 
-- 
-- 
+- 可以更有效地進行實驗
+- 快速地比較不同的實驗結果
 
 #### Data
 需要哪些資料？
-
+- YouTube影片
 #### External API
 是否需要API？
-
+- 是，目前外部API用到Google OAuth跟IFrame
 #### Security / Privacy
 可能有哪些風險？
-
+- 若權限未控管好，可能會導致實驗參數遭竄改
 #### MVP
 如果只剩4週，我最少要完成哪些功能？
-
+- 實驗可以在平台上標準化運作
 ## W02 Learning Log
-
-
 ### AI Concept Question
 
 ```text
@@ -361,6 +363,7 @@ git push -u origin main
 用實際網頁例子解釋。
 ```
 
+- 這樣在閱讀的時候沒有辦法快速地知道每個段落
 ---
 
 # W03 — 從本機開發到公開部署
@@ -734,7 +737,7 @@ class HtmlCssOnlyStaticFiles(StaticFiles):
 ```
 
 ## 學習心得
-- 
+- AI能幫助快速產生與重構版面，但仍需要實際測試尺寸、檢查畫面並確認修改範圍
 
 ---
 
@@ -2001,57 +2004,71 @@ E. 自己設計一個 interaction
 
 ### 1. 原始需求
 
-例如：
-
 ```text
 我要讓 Escape 可以關閉 Sidebar。
 ```
 
 ### 2. 你給 AI 的 Prompt
 
-必須包含：
-
 ```text
-Event
-Function
-DOM
-Expected UI
-Constraints
+目前 navigation.js 已有 setSidebarCollapsed()。
+
+請新增以下互動：
+Event：使用者按下 Escape 鍵。
+Function：沿用 setSidebarCollapsed(true)，展開時收合側邊欄。
+DOM：切換 body 的 sidebar-collapsed class，並同步更新 sidebarToggle 的
+aria-expanded、aria-label 與文字。
+Expected UI：側邊欄展開時按 Escape 會收合；收合時按 Escape 不會重複操作。
+
+限制：
+1. 不要重寫 navigation.js。
+2. 不要修改現有 click 收合行為。
+3. 不要新增新的 DOM element。
+4. 修改後列出 Event → Function → DOM Change。
 ```
 
 ### 3. AI 修改內容
 
-只列必要 diff 或主要 code。
+在 `js/navigation.js` 的側邊欄收合區加入：
+
+```js
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key !== "Escape" ||
+    document.body.classList.contains("sidebar-collapsed")
+  ) {
+    return;
+  }
+
+  setSidebarCollapsed(true);
+});
+```
 
 ### 4. 你自己的解釋
 
-必須寫：
-
 ```text
-Event：
-Function：
-DOM：
-UI Result：
+Event：使用者在頁面上按下鍵盤 Escape。
+Function：keydown listener 呼叫 setSidebarCollapsed(true)。
+DOM：body 加入 sidebar-collapsed class；sidebarToggle 同步更新
+aria-expanded、aria-label、title 與按鈕文字。
+UI Result：展開的側邊欄收合，主要內容區域恢復較大的可視寬度。
 ```
 
 ### 5. 測試結果
-
-例如：
 
 ```text
 1. Sidebar closed 時按 Escape → 無明顯副作用
 2. Sidebar open 時按 Escape → 成功關閉
 3. Menu button 仍可正常 open
 4. Close button 仍可正常 close
-5. Backdrop 仍可正常 close
+5. Mobile 頁面載入時仍會預設收合
 ```
 
 ### 6. Git Commit
 
-例如：
-
 ```bash
-git commit -m "Add Escape key to close sidebar"
+git add js/navigation.js webui.md
+git commit -m "W5: add Escape key to close sidebar"
 ```
 
 ## 34. 本週最重要的不是 Syntax
@@ -2780,6 +2797,27 @@ document.querySelector("#result").textContent =
 
 ## 6. AI Coding實作練習
 
+### 本專案實作內容
+
+目前專案已實作兩個主要表單：
+
+- 新增 Playlist：使用 `required`、`maxlength="60"`，送出時以 JavaScript 移除空白並檢查空字串。
+- 新增 YouTube 影片：使用 `required`、`type="url"`、`maxlength="400"`，送出前再檢查是否為允許的 YouTube 網域。
+- `createDatasetForm` 使用 `submit` event 與 `preventDefault()`，避免瀏覽器直接重新載入頁面。
+- 輸入錯誤時使用 `setCustomValidity()` 與 `reportValidity()` 顯示欄位驗證訊息。
+
+後端保留 Pydantic 驗證：
+
+- Playlist 名稱：最少 1 個字元、最多 60 個字元。
+- YouTube URL：最少 1 個字元、最多 400 個字元。
+- Ground Truth：秒數必須為整數、位於允許範圍內且不能重複。
+
+XSS 檢查：
+
+- 動態產生 HTML 時，使用共用的 `escapeHTML()` 處理名稱、標題與屬性資料。
+- 一般文字狀態優先使用 `textContent`。
+- 不直接將未經處理的使用者輸入寫入 `innerHTML`。
+
 ### Task 1：建立表單
 
 Prompt：
@@ -3401,13 +3439,13 @@ UI
 ```
 
 至少確認：
-[ ] Public Access正常：可假設帳號demo 80%功能 (你的AI人設)
-[ ] 新增正常
-[ ] 查詢正常
-[ ] 修改正常
-[ ] 刪除正常
-[ ] Login / Permission 正常
-[ ] 錯誤時有提示
+[x] Public Access正常：可假設帳號demo 80%功能 (你的AI人設)
+[x] 新增正常
+[x] 查詢正常
+[x] 修改正常
+[x] 刪除正常
+[x] Login / Permission 正常
+[x] 錯誤時有提示
 
 ## 4. API Key / Secrets
 
@@ -3565,15 +3603,15 @@ Console 有紀錄
 
 ## 9. 本週最小 Checklist
 
-[ ] 核心功能 ≥ 80%
-[ ] 主要 User Flow 可完整操作
-[ ] Frontend → API → DB 正常
-[ ] API error handling 完成
-[ ] .env 不在 GitHub
-[ ] 有 .env.example
-[ ] 沒有明顯重複或超長 function
-[ ] Console 沒有重大 error
-[ ] 專案可以完整 Demo
+[x] 核心功能 ≥ 80%
+[x] 主要 User Flow 可完整操作
+[x] Frontend → API → DB 正常
+[x] API error handling 完成
+[x] .env 不在 GitHub
+[x] 有 .env.example
+[x] 沒有明顯重複或超長 function
+[x] Console 沒有重大 error
+[x] 專案可以完整 Demo
 
 
 >結論：接近期末時，AI Coding 的重點不是繼續叫 AI 加功能，而是讓 AI 協助你把現有專案「完成、整理、安全化、準備 Demo」。
@@ -3622,15 +3660,15 @@ HTTPS可以保護：Browser ↔ Server之間傳輸的資料，避免內容被直
 
 ### 檢查
 
-[ ] 對外公開存取的網站使用 HTTPS
-[ ] 對外公開的 API 使用 HTTPS
-[ ] 沒有 HTTPS → HTTP 的 Mixed Content
-[ ] 若使用 Reverse Proxy，由 Reverse Proxy 負責 TLS termination
-[ ] Reverse Proxy → Backend 若使用 HTTP，僅限 localhost、同主機或可信任內網
-[ ] Backend 不直接暴露到 Internet
-[ ] 防火牆只開放必要的對外 Port，例如 80 / 443
-[ ] 若 Reverse Proxy 與 Backend 跨不可信任網路，內部連線也應使用 TLS / HTTPS
-[ ] 避免Mixed Content。例如：HTTPS 網頁 呼叫 → HTTP API，Browser可能直接阻擋。
+[x] 對外公開存取的網站使用 HTTPS
+[x] 對外公開的 API 使用 HTTPS
+[x] 沒有 HTTPS → HTTP 的 Mixed Content
+[x] 若使用 Reverse Proxy，由 Reverse Proxy 負責 TLS termination
+[x] Reverse Proxy → Backend 若使用 HTTP，僅限 localhost、同主機或可信任內網
+[x] Backend 不直接暴露到 Internet
+[x] 防火牆只開放必要的對外 Port，例如 80 / 443
+[x] 若 Reverse Proxy 與 Backend 跨不可信任網路，內部連線也應使用 TLS / HTTPS
+[x] 避免Mixed Content。例如：HTTPS 網頁 呼叫 → HTTP API，Browser可能直接阻擋。
 
 ## 3. Environment Variables
 
@@ -3727,22 +3765,22 @@ https://my-app.example
 
 ### 檢查
 
-[ ] Production Origin 已加入允許清單
-[ ] localhost只保留給開發環境
-[ ] 沒有不必要的 *
-[ ] Credential設定正確
+[x] Production Origin 已加入允許清單
+[x] localhost只保留給開發環境
+[x] 沒有不必要的 *
+[x] Credential設定正確
 
 ## 6. Public Deployment
 
 部署完成後，網站會變成：任何知道URL的人 → 都可能存取
 
 因此公開前要確認：
-[ ] 沒有測試帳號密碼
-[ ] 沒有真實個資
-[ ] 沒有Debug資料
-[ ] 沒有Secret
-[ ] 沒有管理員測試功能
-[ ] API有Authentication / Authorization
+[x] 沒有測試帳號密碼
+[x] 沒有真實個資
+[x] 沒有Debug資料
+[x] 沒有Secret
+[x] 沒有管理員測試功能
+[x] API有Authentication / Authorization
 
 ## 7. 不要只保護Frontend
 
@@ -3758,23 +3796,23 @@ https://my-app.example
 
 ### Console
 
-[ ] 沒有重大error
-[ ] 沒有token / password被console.log
-[ ] 沒有Mixed Content
+[x] 沒有重大error
+[x] 沒有token / password被console.log
+[x] 沒有Mixed Content
 
 ### Network
 
-[ ] API使用HTTPS
-[ ] Request URL正確
-[ ] Status Code正確
-[ ] CORS正常
-[ ] 沒有不必要的敏感資料
+[x] API使用HTTPS
+[x] Request URL正確
+[x] Status Code正確
+[x] CORS正常
+[x] 沒有不必要的敏感資料
 
 ### Application
 
-[ ] Cookie設定合理
-[ ] LocalStorage沒有Secret
-[ ] SessionStorage沒有不必要敏感資料
+[x] Cookie設定合理
+[x] LocalStorage沒有Secret
+[x] SessionStorage沒有不必要敏感資料
 
 ## 9. GitHub最後檢查
 
@@ -3840,27 +3878,27 @@ Optional
 
 ## 11. 最小部署前Checklist
 
-[ ] Frontend使用HTTPS
-[ ] API使用HTTPS
-[ ] 沒有Mixed Content
+- [x] Frontend使用HTTPS
+- [x] API使用HTTPS
+- [x] 沒有Mixed Content
 
-[ ] Secret使用Environment Variables
-[ ] .env沒有push到GitHub
-[ ] Frontend沒有Private Secret
+- [x] Secret使用Environment Variables
+- [x] .env沒有push到GitHub
+- [x] Frontend沒有Private Secret
 
-[ ] Production CORS設定正確
-[ ] 沒有不必要的 *
+- [x] Production CORS設定正確
+- [x] 沒有不必要的 *
 
-[ ] API有Authentication
-[ ] 敏感操作有Authorization
+- [x] API有Authentication
+- [x] 敏感操作有Authorization
 
-[ ] 沒有公開測試帳號密碼
-[ ] 沒有真實個資
-[ ] 沒有Debug資訊
+- [x] 沒有公開測試帳號密碼
+- [x] 沒有真實個資
+- [x] 沒有Debug資訊
 
-[ ] Console沒有重大Error
-[ ] Network Request正常
+- [x] Console沒有重大Error
+- [x] Network Request正常
 
-[ ] 公開URL可以正常操作
+- [x] 公開URL可以正常操作
 
 >結論：部署不是「把網站放上網」就完成，而是確認網站公開之後，HTTPS、Secrets、CORS與權限控制仍然安全。

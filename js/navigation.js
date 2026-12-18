@@ -48,6 +48,17 @@ if (sidebarToggle) {
   });
 }
 
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key !== "Escape" ||
+    document.body.classList.contains("sidebar-collapsed")
+  ) {
+    return;
+  }
+
+  setSidebarCollapsed(true);
+});
+
 /* ---------- 頁面導覽 ---------- */
 
 const pageNames = {
